@@ -8,7 +8,7 @@ import { useMemo, type KeyboardEvent } from "react";
 
 import { bufferStatus, stateLabel } from "../../engine/visuals.ts";
 import { useModel } from "../context.ts";
-import { stateTone } from "../format.ts";
+import { lineName, stateTone } from "../format.ts";
 import { rootCauseOf } from "../state/model.ts";
 import { useStore } from "../state/store.ts";
 import { StateBadge } from "./StateBadge.tsx";
@@ -62,9 +62,7 @@ export function MachineList() {
 
   return (
     <section className="line-strip machine-list" aria-label="Machines">
-      <h2 className="micro strip-title">
-        Line <span className="mono">{line.lineId}</span>
-      </h2>
+      <h2 className="micro strip-title">{lineName(line.lineId)}</h2>
       <ul
         role="listbox"
         aria-label="Machines (arrow keys to select)"

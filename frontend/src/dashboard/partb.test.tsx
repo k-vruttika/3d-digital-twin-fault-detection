@@ -70,17 +70,14 @@ describe("command flow reducer", () => {
 
 describe("command panel", () => {
   it("viewers see no command controls", () => {
-    renderDashboard({ auth: VIEWER });
-    act(() => {
-      screen.getByTestId("machine-item-CNC-01").click();
-    });
+    renderDashboard({ auth: VIEWER, route: "/machines/CNC-01" });
     expect(screen.queryByTestId("command-panel")).toBeNull();
     expect(screen.getByTestId("commands-need-operator")).toBeTruthy();
   });
 
   it("STOP asks for confirmation, sends a fresh idempotency key and shows pending -> ACCEPTED -> EXECUTED", async () => {
     let resolvePost: ((a: CommandAck) => void) | null = null;
-    const h = renderDashboard({ routes: [limitsRoute, emptyAudit] });
+    const h = renderDashboard({ routes: [limitsRoute, emptyAudit], route: "/machines/CNC-01" });
     // hold the POST open so the intermediate states are visible
     const rest = h.services.session.rest.get();
     const posted: unknown[] = [];
@@ -128,6 +125,7 @@ describe("command panel", () => {
         emptyAudit,
         (c) => (c.method === "POST" && pathOf(c) === "/commands" ? { body: ack("c1", "REJECTED", "the machine is faulted; RESET it first") } : undefined),
       ],
+      route: "/machines/CNC-01",
     });
     act(() => {
       h.model.select("CNC-01");
@@ -144,7 +142,7 @@ describe("command panel", () => {
   });
 
   it("enforces the backend's limits for the machine's kind", async () => {
-    const h = renderDashboard({ routes: [limitsRoute, emptyAudit] });
+    const h = renderDashboard({ routes: [limitsRoute, emptyAudit], route: "/machines/INSP-01" });
     act(() => {
       h.model.select("INSP-01");
     });
@@ -160,7 +158,7 @@ describe("command panel", () => {
   });
 
   it("disables commands while the stream is not connected", () => {
-    const h = renderDashboard({ routes: [limitsRoute, emptyAudit], connected: false });
+    const h = renderDashboard({ routes: [limitsRoute, emptyAudit], connected: false, route: "/machines/CNC-01" });
     act(() => {
       h.model.select("CNC-01");
     });
@@ -207,20 +205,26 @@ const scenarioOptions: Route = (c) =>
 const emptyScenarios: Route = (c) => (pathOf(c) === "/scenario" && c.method === "GET" ? { body: { requests: [] } } : undefined);
 
 describe("sources and scenario panels", () => {
-  it("shows ingestion metrics; the scenario tab only with the SCENARIO capability", async () => {
-    const h = renderDashboard({ routes: [(c) => (pathOf(c) === "/sources" ? { body: sources(["commands"]) } : undefined)] });
+  it("shows ingestion metrics; fault injection only with the SCENARIO capability", async () => {
+    const h = renderDashboard({ routes: [(c) => (pathOf(c) === "/sources" ? { body: sources(["commands"]) } : undefined)], route: "/system" });
     await waitFor(() => {
       expect(h.model.sources.get()).not.toBeNull();
     });
-    expect(screen.queryByTestId("tab-scenario")).toBeNull();
-    fireEvent.click(screen.getByTestId("tab-sources"));
     const stats = screen.getByTestId("ingest-stats");
     expect(stats.textContent).toContain("2.0 %");
     expect(stats.textContent).toContain("schema 1");
-    act(() => {
-      h.model.sources.set(sources(["commands", "scenario"]));
+    cleanup();
+    const lab = renderDashboard({ routes: [(c) => (pathOf(c) === "/sources" ? { body: sources(["commands"]) } : undefined)], route: "/lab/fault-injection" });
+    await waitFor(() => {
+      expect(lab.model.sources.get()).not.toBeNull();
     });
-    expect(screen.getByTestId("tab-scenario")).toBeTruthy();
+    expect(screen.queryByTestId("scenario-panel")).toBeNull();
+    expect(screen.getByTestId("scenario-unavailable").textContent).toContain("Not available");
+    expect(screen.getByRole("note").textContent).toContain("SIMULATION ONLY");
+    act(() => {
+      lab.model.sources.set(sources(["commands", "scenario"]));
+    });
+    expect(screen.getByTestId("scenario-panel")).toBeTruthy();
   });
 
   it("scenario panel is labelled simulation only, filters faults by kind and posts the request", async () => {
@@ -241,14 +245,14 @@ describe("sources and scenario panels", () => {
           };
         },
       ],
+      route: "/lab/fault-injection",
     });
     act(() => {
       h.model.select("CNC-01");
     });
     await waitFor(() => {
-      expect(screen.getByTestId("tab-scenario")).toBeTruthy();
+      expect(screen.getByTestId("scenario-panel")).toBeTruthy();
     });
-    fireEvent.click(screen.getByTestId("tab-scenario"));
     expect(screen.getByRole("note").textContent).toContain("SIMULATION ONLY");
     await waitFor(() => {
       expect(within(screen.getByTestId("scenario-fault")).getAllByRole("option").map((o) => o.textContent)).toEqual([
@@ -269,11 +273,11 @@ describe("sources and scenario panels", () => {
     renderDashboard({
       auth: VIEWER,
       routes: [scenarioOptions, emptyScenarios, (c) => (pathOf(c) === "/sources" ? { body: sources(["scenario"]) } : undefined)],
+      route: "/lab/fault-injection",
     });
     await waitFor(() => {
-      expect(screen.getByTestId("tab-scenario")).toBeTruthy();
+      expect(screen.getByTestId("scenario-panel")).toBeTruthy();
     });
-    fireEvent.click(screen.getByTestId("tab-scenario"));
     expect(screen.queryByTestId("scenario-inject")).toBeNull();
     expect(screen.getByText("Injecting needs an operator API key.")).toBeTruthy();
   });
@@ -293,7 +297,7 @@ const replayRoutes: Route[] = [
 
 describe("replay", () => {
   it("shows the REPLAY banner, applies the scrubbed state to the engine and returns to live", async () => {
-    const h = renderDashboard({ routes: replayRoutes });
+    const h = renderDashboard({ routes: replayRoutes, route: "/twin" });
     await waitFor(() => {
       expect(h.engine.calls).toContain("loadLayout");
     });
@@ -333,6 +337,7 @@ describe("replay", () => {
     act(() => {
       h.model.select("CNC-01");
     });
+    fireEvent.click(screen.getByTestId("twin-open-details"));
     expect(screen.getByTestId("details-panel").textContent).toContain("Not replayed");
     expect(screen.getByTestId<HTMLButtonElement>("cmd-stop").disabled).toBe(true);
     // live data is ignored in replay
@@ -340,8 +345,12 @@ describe("replay", () => {
 
     fireEvent.click(screen.getByTestId("exit-replay"));
     expect(screen.queryByTestId("replay-banner")).toBeNull();
+    fireEvent.click(screen.getByTestId("nav-twin"));
     expect(screen.getByTestId("twin-view").dataset.mode).toBe("live");
-    expect(h.engine.mode).toBe("live");
+    // the 3D view mounts again and the engine attaches asynchronously: the model hands it the live mode
+    await waitFor(() => {
+      expect(h.engine.mode).toBe("live");
+    });
     expect(h.resubscribed.count).toBe(1); // a fresh snapshot replaces the replayed state
   });
 

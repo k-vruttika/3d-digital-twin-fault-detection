@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 
-import { engineLabel, expectChartInsidePanel, moments, openDashboard, scrubTo } from "./helpers.ts";
+import { engineLabel, expectChartInsidePanel, moments, openDashboard, openMachine, openTab, openTwin, scrubTo, setTheme } from "./helpers.ts";
 
 function shotsDir(): string {
   const dir = process.env.E2E_SHOTS_DIR;
@@ -18,13 +18,9 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${shotsDir()}/${name}.png` });
 }
 
-async function setTheme(page: Page, theme: "light" | "dark"): Promise<void> {
-  const current = await page.evaluate(() => document.documentElement.dataset.theme);
-  if (current !== theme) await page.getByTestId("theme-toggle").click();
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
-}
-
+/** Replay on Live Twin at `iso`, once the 3D scene shows `state` for `machine`. */
 async function enterReplayAt(page: Page, iso: string, machine: string, state: RegExp): Promise<void> {
+  await openTwin(page);
   if ((await page.getByTestId("replay-banner").count()) === 0) await page.getByTestId("enter-replay").click();
   await expect(page.getByTestId("replay-scrubber")).toBeVisible();
   await scrubTo(page, iso);
@@ -37,12 +33,12 @@ for (const width of [1280, 1920]) {
     await page.setViewportSize({ width, height: width === 1280 ? 800 : 1080 });
     await openDashboard(page);
     await enterReplayAt(page, m.waiting.ts, m.waiting.machine, new RegExp(`^${m.waiting.state}`));
-    // the history chart fits its panel at this width (axis labels visible)
-    await page.getByTestId(`machine-item-${m.fault.machine}`).click();
-    await page.getByTestId("tab-history").click();
+    // the history chart fits its card at this width (axis labels visible)
+    await openMachine(page, m.fault.machine, "history");
     await expectChartInsidePanel(page, "history-chart");
-    await page.getByTestId(`machine-item-${m.fault.machine}`).press("Escape");
-    await page.getByTestId("tab-alerts").click();
+    // the Overview page at the replayed moment
+    await page.getByTestId("nav-overview").click();
+    await expect(page.getByTestId("page-overview")).toBeVisible();
     await setTheme(page, "dark");
     await shot(page, `overview_dark_${String(width)}`);
     await setTheme(page, "light");
@@ -57,21 +53,21 @@ test("machine details, alerts and replay mode", async ({ page }) => {
 
   // details of the machine that is about to fault, at its first WARNING, with its history
   await enterReplayAt(page, m.warning.ts, m.warning.machine, /^WARNING$/);
-  await page.getByTestId(`machine-item-${m.warning.machine}`).click();
-  await page.getByTestId("tab-history").click();
+  await openMachine(page, m.warning.machine, "history");
   await expectChartInsidePanel(page, "history-chart");
   await shot(page, "machine_details");
 
-  // the alerts panel once the fault has stopped its neighbours
+  // the alerts once the fault has stopped its neighbours
+  await openTwin(page);
   await scrubTo(page, m.waiting.ts);
   await expect.poll(() => engineLabel(page, m.waiting.machine)).toMatch(new RegExp(`^${m.waiting.state}`));
-  await page.getByTestId("tab-alerts").click();
+  await openTab(page, "alerts");
   await shot(page, "alerts");
 
-  // replay mode at the fault, mid-playback controls visible
+  // replay mode at the fault on Live Twin: the REPLAY band, the 3D scene and the strip
+  await openTwin(page);
   await scrubTo(page, m.fault.ts);
   await expect.poll(() => engineLabel(page, m.fault.machine)).toBe("FAULT");
   await page.getByTestId(`machine-item-${m.fault.machine}`).click();
-  await page.getByTestId("tab-history").click();
   await shot(page, "replay_mode");
 });

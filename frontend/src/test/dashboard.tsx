@@ -1,6 +1,7 @@
 /** Test harness for dashboard components: a real model, fake REST, fake charts and engine. */
 import { render, type RenderResult } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 
 import type {
   Alert,
@@ -12,12 +13,16 @@ import type {
 import type { ChartFactory, ChartLike, LineConfig } from "../dashboard/charts/chartFactory.ts";
 import type { DashboardServices } from "../dashboard/context.ts";
 import { Dashboard } from "../dashboard/Dashboard.tsx";
+import { preloadPages } from "../dashboard/pages/lazyPages.ts";
 import type { EngineFactory, EngineHandle } from "../dashboard/engineFactory.ts";
 import { INITIAL_AUTH, type AuthState } from "../dashboard/state/auth.ts";
 import { DashboardModel } from "../dashboard/state/model.ts";
 import { ReplayController } from "../dashboard/state/replay.ts";
 import { Session } from "../dashboard/state/session.ts";
 import { LINE } from "./fakes.ts";
+
+// every page module loaded up front: pages then render synchronously in tests
+await preloadPages();
 
 export interface FetchCall {
   method: string;
@@ -242,14 +247,41 @@ export interface HarnessOptions {
   states?: Record<string, MachineState>;
   alerts?: Alert[];
   now?: () => number;
+  /** The URL the dashboard opens at (default "/", the Overview). */
+  route?: string;
   /** Extra React to render instead of the full dashboard. */
   ui?: (services: DashboardServices) => ReactNode;
 }
 
 export const BASE_URL = "http://backend.test";
 
+/** A realistic /sources answer (the real backend always sends the full shape); tests can override it. */
+export const DEFAULT_SOURCES = {
+  active: "file",
+  capabilities: [],
+  health: { kind: "file", status: "CONNECTED", connected: true, messages: 4, reconnects: 0, lastMessageAt: null, lastError: null },
+  configured: ["file", "mock"],
+  switches: 0,
+  ingest: {
+    messagesIn: 4,
+    published: 4,
+    late: 0,
+    latePct: 0,
+    quarantined: 0,
+    quarantinedByReason: {},
+    partial: 0,
+    partialPct: 0,
+    duplicates: 0,
+    latency: { count: 4, meanS: 0.001, p95S: 0.002 },
+  },
+};
+
 export function renderDashboard(opts: HarnessOptions = {}): Harness {
-  const { fetch, calls } = fakeFetch([...(opts.routes ?? []), () => ({ body: {} })]);
+  const { fetch, calls } = fakeFetch([
+    ...(opts.routes ?? []),
+    (c) => (pathOf(c) === "/sources" ? { body: DEFAULT_SOURCES } : undefined),
+    () => ({ body: {} }),
+  ]);
   const model = new DashboardModel(undefined, opts.now);
   const session = new Session(model, { baseUrl: BASE_URL, fetch, storage: null });
   const { factory, charts } = fakeChartFactory();
@@ -269,6 +301,8 @@ export function renderDashboard(opts: HarnessOptions = {}): Harness {
   model.loadLayout(opts.line ?? LINE);
   model.applySnapshot(snapshot(opts.states ?? { "CNV-01": "RUNNING", "CNC-01": "RUNNING", "INSP-01": "RUNNING", "CNV-02": "RUNNING" }, opts.alerts ?? []));
   model.setStreamStatus(opts.connected === false ? "reconnecting" : "live");
-  const result = render(opts.ui ? <>{opts.ui(services)}</> : <Dashboard services={services} />);
+  const result = render(
+    <MemoryRouter initialEntries={[opts.route ?? "/"]}>{opts.ui ? opts.ui(services) : <Dashboard services={services} />}</MemoryRouter>,
+  );
   return { services, model, calls, charts, engine, result, replay, resubscribed };
 }
