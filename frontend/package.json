@@ -19,9 +19,13 @@
     "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.0",
     "chart.js": "4.6.1",
+    "lucide-react": "^1.83.0",
+    "motion": "^14.14.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
     "three": "0.187.0"
   },
   "devDependencies": {

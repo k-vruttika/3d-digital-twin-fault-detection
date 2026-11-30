@@ -1,17 +1,15 @@
 # Fonts
 
-These are the self-hosted `.woff2` files that `../fonts.css` loads (see DESIGN.md §2). Put these files here:
+`../fonts.css` loads these self-hosted files (see DESIGN.md). Put them here:
 
 | File | Family / weight |
 |---|---|
-| `BarlowCondensed-ExtraLight.woff2` | Barlow Condensed 200 |
-| `BarlowCondensed-ExtraBold.woff2` | Barlow Condensed 800 |
-| `IBMPlexSans-Regular.woff2` | IBM Plex Sans 400 |
-| `IBMPlexSans-Medium.woff2` | IBM Plex Sans 500 |
-| `IBMPlexSans-SemiBold.woff2` | IBM Plex Sans 600 |
-| `IBMPlexMono-ExtraLight.woff2` | IBM Plex Mono 200 |
-| `IBMPlexMono-Regular.woff2` | IBM Plex Mono 400 |
-| `IBMPlexMono-Medium.woff2` | IBM Plex Mono 500 |
-| `OFL-BarlowCondensed.txt`, `OFL-IBMPlex.txt` | SIL Open Font License texts |
+| `GeneralSans-Light.woff2` | General Sans 300 (big KPI numbers) |
+| `GeneralSans-Regular.woff2` | General Sans 400 (UI text) |
+| `GeneralSans-Medium.woff2` | General Sans 500 (active pills, emphasis) |
 
-All three families are under the SIL Open Font License 1.1. If a file is missing, the page still works: `font-display: swap` keeps the fallback stack from `../tokens.css`.
+General Sans comes from Fontshare (https://www.fontshare.com/fonts/general-sans) under the ITF Free Font License, which allows self-hosting. Keep the licence text next to the files.
+
+JetBrains Mono (technical labels) comes from the `@fontsource/jetbrains-mono` package; it needs no file here.
+
+If a file is missing, the page still works: `font-display: swap` keeps the fallback stack from `../tokens.css`.

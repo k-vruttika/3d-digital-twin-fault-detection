@@ -22,7 +22,7 @@ afterEach(() => {
 
 describe("layout and selection", () => {
   it("lists every machine with its state badge and shows details of the selected one", async () => {
-    const h = renderDashboard({ states: { "CNV-01": "BLOCKED", "CNC-01": "FAULT", "INSP-01": "STARVED", "CNV-02": "STARVED" } });
+    const h = renderDashboard({ route: "/twin", states: { "CNV-01": "BLOCKED", "CNC-01": "FAULT", "INSP-01": "STARVED", "CNV-02": "STARVED" } });
     act(() => {
       h.model.applyLine({
         status: "STOPPED",
@@ -36,20 +36,21 @@ describe("layout and selection", () => {
     expect(within(screen.getByTestId("machine-item-CNV-01")).getByText("BLOCKED by CNC-01")).toBeTruthy();
 
     fireEvent.click(screen.getByTestId("machine-item-CNC-01"));
+    // the 3D view follows the selection
+    await waitFor(() => {
+      expect(h.engine.selected).toBe("CNC-01");
+    });
+    fireEvent.click(screen.getByTestId("twin-open-details"));
     const details = await screen.findByTestId("details-panel");
     expect(within(details).getByTestId("details-state-label").textContent).toBe("FAULT");
     // readings with units from the /line catalog
     const table = within(details).getByTestId("details-readings");
     expect(table.textContent).toContain("RPM");
     expect(table.textContent).toContain("°C");
-    // the 3D view follows the selection
-    await waitFor(() => {
-      expect(h.engine.selected).toBe("CNC-01");
-    });
   });
 
   it("keyboard: arrow keys move the selection; a 3D click selects in the list", async () => {
-    const h = renderDashboard();
+    const h = renderDashboard({ route: "/twin" });
     const list = screen.getByTestId("machine-list");
     fireEvent.keyDown(list, { key: "ArrowDown" });
     expect(h.model.selection.get()).toBe("CNV-01");
@@ -67,7 +68,7 @@ describe("layout and selection", () => {
   });
 
   it("shows a missing reading value as a dash, never as 0", () => {
-    const h = renderDashboard();
+    const h = renderDashboard({ route: "/machines/CNC-01" });
     act(() => {
       h.model.applyReading(reading("CNC-01", "RUNNING", 9, { vib: null }));
       h.model.select("CNC-01");
@@ -82,21 +83,21 @@ describe("role gating", () => {
   const withAlert = [alert({ alertId: "a1", machineId: "CNC-01" })];
 
   it("operator: Acknowledge is offered", () => {
-    renderDashboard({ auth: OPERATOR, alerts: withAlert });
-    fireEvent.click(screen.getByTestId("tab-alerts"));
+    renderDashboard({ auth: OPERATOR, alerts: withAlert, route: "/predictions/alerts" });
     expect(screen.getByRole("button", { name: "Acknowledge" })).toBeTruthy();
+    fireEvent.click(screen.getByTestId("status-button"));
     expect(screen.getByTestId("role").textContent).toBe("operator (alice)");
   });
 
   it("viewer and anonymous: no Acknowledge, with an explanation", () => {
     for (const auth of [VIEWER, ANONYMOUS]) {
-      renderDashboard({ auth, alerts: withAlert });
-      fireEvent.click(screen.getByTestId("tab-alerts"));
+      renderDashboard({ auth, alerts: withAlert, route: "/predictions/alerts" });
       expect(screen.queryByRole("button", { name: "Acknowledge" })).toBeNull();
       expect(screen.getByText("Acknowledging needs an operator key.")).toBeTruthy();
       cleanup();
     }
     renderDashboard({ auth: ANONYMOUS });
+    fireEvent.click(screen.getByTestId("status-button"));
     expect(screen.getByTestId("role").textContent).toBe("anonymous viewer");
   });
 });
@@ -104,7 +105,8 @@ describe("role gating", () => {
 describe("connection banner", () => {
   it("is hidden while connected and says reconnecting, then link lost", () => {
     let now = 1_000_000;
-    const h = renderDashboard({ now: () => now, alerts: [alert({ alertId: "a1", machineId: "CNC-01" })] });
+    const h = renderDashboard({ now: () => now, alerts: [alert({ alertId: "a1", machineId: "CNC-01" })], route: "/predictions/alerts" });
+    fireEvent.click(screen.getByTestId("status-button"));
     expect(screen.queryByTestId("connection-banner")).toBeNull();
     expect(screen.getByTestId("connection-pill").textContent).toContain("Connected");
 
@@ -112,7 +114,6 @@ describe("connection banner", () => {
       h.model.setStreamStatus("reconnecting");
     });
     expect(screen.getByTestId("connection-banner").textContent).toContain("Reconnecting");
-    fireEvent.click(screen.getByTestId("tab-alerts"));
     // operator buttons are disabled while not connected
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Acknowledge" }).disabled).toBe(true);
 
@@ -155,8 +156,7 @@ describe("alerts panel", () => {
   ];
 
   it("groups alerts by ISA-18.2 state and hides resolved ones", () => {
-    renderDashboard({ alerts });
-    fireEvent.click(screen.getByTestId("tab-alerts"));
+    renderDashboard({ alerts, route: "/predictions/alerts" });
     expect(within(screen.getByTestId("alert-group-activeUnacked")).getByTestId("alert-u")).toBeTruthy();
     expect(within(screen.getByTestId("alert-group-activeAcked")).getByTestId("alert-k")).toBeTruthy();
     expect(within(screen.getByTestId("alert-group-clearedUnacked")).getByTestId("alert-c")).toBeTruthy();
@@ -164,8 +164,7 @@ describe("alerts panel", () => {
   });
 
   it("filters by machine and severity", () => {
-    renderDashboard({ alerts });
-    fireEvent.click(screen.getByTestId("tab-alerts"));
+    renderDashboard({ alerts, route: "/predictions/alerts" });
     const panel = screen.getByTestId("alerts-panel");
     fireEvent.change(within(panel).getByLabelText("Severity"), { target: { value: "WARNING" } });
     expect(screen.queryByTestId("alert-u")).toBeNull();
@@ -180,8 +179,8 @@ describe("alerts panel", () => {
     const h = renderDashboard({
       alerts,
       routes: [(c) => (c.method === "POST" && pathOf(c) === "/alerts/u/ack" ? { body: acked } : undefined)],
+      route: "/predictions/alerts",
     });
-    fireEvent.click(screen.getByTestId("tab-alerts"));
     const row = screen.getByTestId("alert-u");
     fireEvent.click(within(row).getByRole("button", { name: "Acknowledge" }));
     await waitFor(() => {
@@ -193,8 +192,7 @@ describe("alerts panel", () => {
   });
 
   it("clicking a machine in an alert selects it", () => {
-    const h = renderDashboard({ alerts });
-    fireEvent.click(screen.getByTestId("tab-alerts"));
+    const h = renderDashboard({ alerts, route: "/predictions/alerts" });
     fireEvent.click(within(screen.getByTestId("alert-k")).getByRole("button", { name: "INSP-01" }));
     expect(h.model.selection.get()).toBe("INSP-01");
   });
@@ -205,27 +203,30 @@ describe("alert times", () => {
   const clear = { ...raise, ts: "2026-01-01T00:12:57Z", active: false, rev: 1 };
 
   it("shows raised and cleared times from the stream, in the alerts panel and the details", () => {
-    const h = renderDashboard();
+    const alertsPage = renderDashboard({ route: "/predictions/alerts" });
     act(() => {
-      h.model.applyAlert(raise);
-      h.model.applyAlert(clear);
-      h.model.select("INSP-01");
+      alertsPage.model.applyAlert(raise);
+      alertsPage.model.applyAlert(clear);
     });
-    fireEvent.click(screen.getByTestId("tab-alerts"));
     const times = within(screen.getByTestId("alert-group-clearedUnacked")).getByTestId("alert-times-w");
     expect(times.textContent).toBe("raised 00:09:10 · cleared 00:12:57");
+    cleanup();
+    const machinePage = renderDashboard({ route: "/machines/INSP-01" });
+    act(() => {
+      machinePage.model.applyAlert(raise);
+      machinePage.model.applyAlert(clear);
+    });
     expect(within(screen.getByTestId("details-panel")).getByTestId("alert-times-w").textContent).toBe(
       "raised 00:09:10 · cleared 00:12:57",
     );
   });
 
   it("shows the ack time and who acknowledged an active alert", () => {
-    const h = renderDashboard();
+    const h = renderDashboard({ route: "/predictions/alerts" });
     act(() => {
       h.model.applyAlert(raise);
       h.model.applyAlert({ ...raise, rev: 1, ts: "2026-01-01T00:10:00Z", acknowledged: true, ackedBy: "alice", ackedAt: "2026-01-01T00:10:00Z" });
     });
-    fireEvent.click(screen.getByTestId("tab-alerts"));
     expect(within(screen.getByTestId("alert-group-activeAcked")).getByTestId("alert-times-w").textContent).toBe(
       "raised 00:09:10 · acked 00:10:00 by alice",
     );
@@ -236,8 +237,8 @@ describe("alert times", () => {
     const h = renderDashboard({
       alerts: [clear],
       routes: [(c) => (pathOf(c) === "/alerts/history" ? { body: { alerts: [raise, clear] } } : undefined)],
+      route: "/predictions/alerts",
     });
-    fireEvent.click(screen.getByTestId("tab-alerts"));
     await waitFor(() => {
       expect(screen.getByTestId("alert-times-w").textContent).toBe("raised 00:09:10 · cleared 00:12:57");
     });

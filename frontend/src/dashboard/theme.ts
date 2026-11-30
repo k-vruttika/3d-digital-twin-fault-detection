@@ -60,7 +60,8 @@ export function useTheme(): Theme {
  * REPLAY banner and an amber frame with a soft vignette around the 3D view (styles.css).
  */
 export const ENGINE_THEME: Record<Theme, { background: number; replayBackground: number; floor: number; grid: number }> = {
-  // DESIGN.md §10: a stage slightly lighter than the UI's --surface-0 so the docked panels separate.
-  dark: { background: 0x111418, replayBackground: 0x1a1712, floor: 0x171b20, grid: 0x222830 },
-  light: { background: 0xe6e4de, replayBackground: 0xe6e4de, floor: 0xd8d5cd, grid: 0xc4bfb3 },
+  // DESIGN.md §10: the stage takes the glass's cool indigo / lavender hue; the grid stays close to the
+  // floor so the machines, not the floor, carry the contrast (fog fades the floor into the background).
+  dark: { background: 0x151a2c, replayBackground: 0x1d1a16, floor: 0x1b2034, grid: 0x262c45 },
+  light: { background: 0xdcdde9, replayBackground: 0xdcdde9, floor: 0xd0d1e0, grid: 0xbfc1d4 },
 };

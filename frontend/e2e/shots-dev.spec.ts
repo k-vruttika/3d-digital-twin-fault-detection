@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 
-import { expectBadge, openDashboard } from "./helpers.ts";
+import { expectBadge, openDashboard, openMachine, openTab, setTheme } from "./helpers.ts";
 
 const MACHINE = "CNC-01";
 
@@ -22,23 +22,23 @@ async function shot(page: Page, name: string): Promise<void> {
 
 test("scenario, command result, line stoppage alert, sources", async ({ page }) => {
   await openDashboard(page, env("E2E_OPERATOR_KEY"));
-  if ((await page.evaluate(() => document.documentElement.dataset.theme)) !== "dark") await page.getByTestId("theme-toggle").click();
+  await setTheme(page, "dark");
   for (const id of ["CNV-01", MACHINE, "INSP-01", "CNV-02"]) await expectBadge(page, id, ["RUNNING"]);
-  await page.getByTestId(`machine-item-${MACHINE}`).click();
 
-  await page.getByTestId("tab-sources").click();
+  await openTab(page, "sources");
   await expect(page.getByTestId("ingest-stats")).toBeVisible();
   await shot(page, "sources");
 
-  await page.getByTestId("tab-scenario").click();
+  await openTab(page, "scenario");
   await page.getByTestId("scenario-machine").selectOption(MACHINE);
   await page.getByTestId("scenario-fault").selectOption("bearing_wear");
   await page.getByTestId("scenario-inject").click();
   await expect(page.getByTestId("scenario-result")).toContainText("EXECUTED");
   await expectBadge(page, MACHINE, ["WARNING"], 90_000);
-  await shot(page, "scenario_warning");
+  await shot(page, "scenario_warning"); // Live Twin with the machine in WARNING
 
   await expectBadge(page, MACHINE, ["FAULT"], 90_000);
+  await openMachine(page, MACHINE);
   await page.getByTestId("cmd-stop").click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await shot(page, "command_confirm_stop");
@@ -46,7 +46,7 @@ test("scenario, command result, line stoppage alert, sources", async ({ page }) 
   await expect(page.getByTestId("command-status")).toHaveText("EXECUTED", { timeout: 30_000 });
   await expectBadge(page, "CNV-01", ["BLOCKED"]);
   await expectBadge(page, "INSP-01", ["STARVED"]);
-  await page.getByTestId("tab-alerts").click();
+  await openTab(page, "alerts");
   await expect(page.getByTestId("alert-group-activeUnacked")).toContainText("line_stoppage", { timeout: 60_000 });
   await shot(page, "command_result");
 });

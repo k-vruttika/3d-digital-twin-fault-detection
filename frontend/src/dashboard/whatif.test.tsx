@@ -128,7 +128,7 @@ async function open(h: ReturnType<typeof renderDashboard>): Promise<void> {
 
 describe("what-if panel", () => {
   it("runs a projection: ghost states, dashed lines, outcome, and sends nothing to a machine", async () => {
-    const h = renderDashboard({ auth: OPERATOR, routes: [sourcesRoute, whatifRoute({ body: response() })] });
+    const h = renderDashboard({ route: "/lab", auth: OPERATOR, routes: [sourcesRoute, whatifRoute({ body: response() })] });
     await open(h);
     fireEvent.change(screen.getByTestId("whatif-machine"), { target: { value: "CNC-01" } });
     fireEvent.change(screen.getByTestId("whatif-horizon"), { target: { value: "60" } });
@@ -163,7 +163,7 @@ describe("what-if panel", () => {
   it("shows a model's probabilities and alarm lines when the response has a model", async () => {
     const res = response({ model: "linetwin-gru v1", primaryHorizonS: 30, modelNote: null });
     res.scenario.machines["CNC-01"] = { ...machine("RUNNING", "FAULT", { firstAlarmS: 12 }), points: [pt(1, "RUNNING", { pFault: 0.4, pWarning: 0.2, gate: "predict" })] };
-    const h = renderDashboard({ auth: OPERATOR, routes: [sourcesRoute, whatifRoute({ body: res })] });
+    const h = renderDashboard({ route: "/lab", auth: OPERATOR, routes: [sourcesRoute, whatifRoute({ body: res })] });
     await open(h);
     fireEvent.click(screen.getByTestId("whatif-run"));
     await waitFor(() => {
@@ -175,7 +175,7 @@ describe("what-if panel", () => {
   });
 
   it("needs a number for set speed and sends it", async () => {
-    const h = renderDashboard({ auth: OPERATOR, routes: [sourcesRoute, whatifRoute({ body: response({ type: "SET_SPEED", params: { speed: 3000 } }) })] });
+    const h = renderDashboard({ route: "/lab", auth: OPERATOR, routes: [sourcesRoute, whatifRoute({ body: response({ type: "SET_SPEED", params: { speed: 3000 } }) })] });
     await open(h);
     fireEvent.change(screen.getByTestId("whatif-type"), { target: { value: "SET_SPEED" } });
     fireEvent.click(screen.getByTestId("whatif-run"));
@@ -190,6 +190,7 @@ describe("what-if panel", () => {
 
   it("explains a refusal (422) and a source without the capability (409)", async () => {
     const refused = renderDashboard({
+      route: "/lab",
       auth: OPERATOR,
       routes: [sourcesRoute, whatifRoute({ status: 422, body: { detail: "speed 99999 RPM is outside [1, 12000] RPM for a CNC machine" } })],
     });
@@ -201,6 +202,7 @@ describe("what-if panel", () => {
     expect(screen.queryByTestId("whatif-result")).toBeNull();
     cleanup();
     const unsupported = renderDashboard({
+      route: "/lab",
       auth: OPERATOR,
       routes: [sourcesRoute, whatifRoute({ status: 409, body: { detail: "the active source (file adapter) does not support what-if projections" } })],
     });
@@ -213,7 +215,7 @@ describe("what-if panel", () => {
 
   it("is disabled, with the reason, when the active source cannot fork a simulation", async () => {
     const file: Route = (c) => (pathOf(c) === "/sources" ? { body: { active: "file", capabilities: [], configured: ["file"] } } : undefined);
-    const h = renderDashboard({ auth: OPERATOR, routes: [file] });
+    const h = renderDashboard({ route: "/lab", auth: OPERATOR, routes: [file] });
     fireEvent.click(screen.getByTestId("tab-whatif"));
     await waitFor(() => {
       expect(screen.getByTestId("whatif-blocked").textContent).toContain("the active source (file)");
@@ -225,7 +227,7 @@ describe("what-if panel", () => {
   it("applies the change as a command only after a confirmation (operator)", async () => {
     const ack = { commandId: "c1", status: "EXECUTED", ts: AS_OF };
     const commands: Route = (c) => (pathOf(c) === "/commands" && c.method === "POST" ? { body: ack } : undefined);
-    const h = renderDashboard({ auth: OPERATOR, routes: [sourcesRoute, whatifRoute({ body: response() }), commands] });
+    const h = renderDashboard({ route: "/lab", auth: OPERATOR, routes: [sourcesRoute, whatifRoute({ body: response() }), commands] });
     await open(h);
     fireEvent.click(screen.getByTestId("whatif-run"));
     await waitFor(() => {
@@ -247,7 +249,7 @@ describe("what-if panel", () => {
   });
 
   it("a viewer can project but not apply", async () => {
-    const h = renderDashboard({ auth: VIEWER, routes: [sourcesRoute, whatifRoute({ body: response() })] });
+    const h = renderDashboard({ route: "/lab", auth: VIEWER, routes: [sourcesRoute, whatifRoute({ body: response() })] });
     await open(h);
     fireEvent.click(screen.getByTestId("whatif-run"));
     await waitFor(() => {
@@ -258,7 +260,7 @@ describe("what-if panel", () => {
   });
 
   it("does not run in replay mode", async () => {
-    const h = renderDashboard({ auth: OPERATOR, routes: [sourcesRoute] });
+    const h = renderDashboard({ route: "/lab", auth: OPERATOR, routes: [sourcesRoute] });
     await open(h);
     act(() => {
       h.model.setMode("replay");

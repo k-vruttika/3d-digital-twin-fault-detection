@@ -7,7 +7,7 @@ import { useStore } from "../state/store.ts";
 export function ConnectionPill() {
   const conn = useStore(useModel().connection);
   return (
-    <span className={`pill conn-${conn.status}`} data-testid="connection-pill" title={conn.detail ?? undefined}>
+    <span className={`conn-pill conn-${conn.status}`} data-testid="connection-pill" title={conn.detail ?? undefined}>
       <span className="dot" aria-hidden="true" />
       {CONNECTION_TEXT[conn.status]}
     </span>

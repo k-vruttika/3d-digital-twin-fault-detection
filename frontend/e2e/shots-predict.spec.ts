@@ -8,11 +8,14 @@
  * 2. the supervised predicted alarm with the bearing highlighted (from the model's attributions),
  *    before the simulator itself reports WARNING where the timing allows.
  *
+ * The 3D checks run on Live Twin (where the engine is mounted), the panel checks and their
+ * screenshots on AI Predictions.
+ *
  * Run by `python -m twin_backend.e2e_stack screenshots` (needs `up` and `deploy-models`).
  */
 import { expect, test, type Page } from "@playwright/test";
 
-import { badgeOf, expectBadge, openDashboard } from "./helpers.ts";
+import { badgeOf, expectBadge, openDashboard, openTab, openTwin, setTheme } from "./helpers.ts";
 
 const MACHINE = "CNC-01";
 const FAULT = "bearing_wear";
@@ -75,6 +78,7 @@ async function engineColors(page: Page): Promise<{ unusual: number; warning: num
 
 /** A close-up of the machine in the 3D view (camera moved for the picture only). */
 async function closeUp(page: Page, name: string): Promise<void> {
+  await openTwin(page);
   await page.evaluate((id) => {
     const hook = (window as unknown as { __linetwin?: { engine: { focus(id: string, distance?: number): void } } })
       .__linetwin;
@@ -89,29 +93,28 @@ test("live predictions: unusual behaviour, then the predicted alarm with the bea
 }) => {
   test.setTimeout(1_200_000); // real time: the fault takes about 9 minutes to reach WARNING
   await openDashboard(page, env("E2E_OPERATOR_KEY"));
-  if ((await page.evaluate(() => document.documentElement.dataset.theme)) !== "dark")
-    await page.getByTestId("theme-toggle").click();
+  await setTheme(page, "dark");
   for (const id of ["CNV-01", MACHINE, "INSP-01", "CNV-02"]) await expectBadge(page, id, ["RUNNING"]);
   await page.getByTestId(`machine-item-${MACHINE}`).click();
   const colors = await engineColors(page);
 
   // Healthy line: every machine predicted after its warm-up.
-  await page.getByTestId("tab-prediction").click();
+  await openTab(page, "prediction");
   await expect(page.getByTestId("prediction-model")).toContainText("ready");
   await expect(page.getByTestId(`prediction-cell-${MACHINE}-30`)).toContainText("NORMAL", { timeout: 120_000 });
   await expect(page.getByTestId("prediction-alarm")).toHaveText("off");
   await shot(page, "prediction_normal");
 
   // Inject the fault (the shortest training progression, so the model sees a familiar rate).
-  await page.getByTestId("tab-scenario").click();
+  await openTab(page, "scenario");
   await page.getByTestId("scenario-machine").selectOption(MACHINE);
   await page.getByTestId("scenario-fault").selectOption(FAULT);
   await page.getByTestId("scenario-progression").fill(env("E2E_PROGRESSION_S"));
   await page.getByTestId("scenario-inject").click();
   await expect(page.getByTestId("scenario-result")).toContainText("EXECUTED");
-  await page.getByTestId("tab-prediction").click();
 
   // 1. Unusual behaviour (autoencoder) before any supervised alarm: whole machine, purple, no part.
+  await openTwin(page);
   await expect
     .poll(async () => (await visual(page, MACHINE))?.unusual ?? false, {
       timeout: 420_000,
@@ -125,17 +128,19 @@ test("live predictions: unusual behaviour, then the predicted alarm with the bea
   expect(unusual.outlineColor).toBe(colors.unusual);
   expect([...unusual.outlined].sort()).toEqual([...unusual.parts].sort());
   expect(unusual.highlights).toEqual([]);
+  await openTab(page, "prediction");
   await expect(page.getByTestId("prediction-alarm")).toHaveText("off");
   await expect(page.getByTestId("prediction-anomaly")).toContainText("cause unknown");
   await shot(page, "prediction_unusual");
-  await page.getByTestId("tab-alerts").click();
+  await openTab(page, "alerts");
   await expect(page.getByTestId("alert-group-activeUnacked")).toContainText("unusual behaviour");
   await shot(page, "alerts_unusual");
   await closeUp(page, "twin_unusual_closeup");
 
   // 2. The supervised alarm (the evaluated rule) with the bearing highlighted.
-  await page.getByTestId("tab-prediction").click();
+  await openTab(page, "prediction");
   await expect(page.getByTestId("prediction-alarm")).toHaveText("on", { timeout: 420_000 });
+  await openTwin(page);
   const stateAtAlarm = await badgeOf(page, MACHINE);
   // Attributions arrive beside the prediction path and are attached only while recent
   // (ADR 0030), so the highlight can drop out between explanations: shoot while it is on.
@@ -160,9 +165,12 @@ test("live predictions: unusual behaviour, then the predicted alarm with the bea
       .toBe(true);
     const v = await visual(page, MACHINE);
     expect(v?.unusual).toBe(false); // superseded by the supervised alarm
+    // the panel that explains it, on AI Predictions; then back to the 3D view
+    await openTab(page, "prediction");
     await expect(page.getByTestId("prediction-attributions")).toContainText(BEARING);
     await page.screenshot({ path: `${env("E2E_SHOTS_DIR")}/prediction_alarm.png` });
-    captured = (await highlighted()) && ((await page.getByTestId("prediction-attributions").textContent()) ?? "").includes(BEARING);
+    captured = ((await page.getByTestId("prediction-attributions").textContent()) ?? "").includes(BEARING);
+    await openTwin(page);
   }
   expect(captured, "a screenshot with the bearing highlighted").toBe(true);
   await page.evaluate((id) => {
@@ -178,7 +186,7 @@ test("live predictions: unusual behaviour, then the predicted alarm with the bea
     captured = await highlighted();
   }
   expect(captured, "a close-up with the bearing highlighted").toBe(true);
-  await page.getByTestId("tab-alerts").click();
+  await openTab(page, "alerts");
   await expect(page.getByTestId("alert-group-activeUnacked")).toContainText("predicted");
   await shot(page, "alerts_predicted");
 
@@ -188,7 +196,7 @@ test("live predictions: unusual behaviour, then the predicted alarm with the bea
     .poll(async () => (await visual(page, MACHINE))?.outlined ?? [], { timeout: 30_000 })
     .toContain(BEARING);
   expect((await visual(page, MACHINE))?.outlineColor).toBe(colors.warning);
-  await page.getByTestId("tab-prediction").click();
+  await openTab(page, "prediction");
   await shot(page, "prediction_warning");
   test.info().annotations.push({ type: "state-at-alarm", description: stateAtAlarm });
   console.log(`twin state when the predicted alarm was first seen: ${stateAtAlarm}`);

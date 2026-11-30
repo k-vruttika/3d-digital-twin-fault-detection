@@ -9,6 +9,8 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
+    // the Research page reads the generated reports straight from experiments/results/
+    fs: { allow: [import.meta.dirname, resolve(import.meta.dirname, "../experiments/results")] },
   },
   build: {
     rolldownOptions: {
@@ -26,6 +28,9 @@ export default defineConfig({
             // in separate chunks, each under the 500 kB warning limit.
             { name: "three", test: /node_modules[\\/]three[\\/]/, maxSize: 450_000 },
             { name: "chartjs", test: /node_modules[\\/]chart\.js[\\/]/ },
+            // the v2 shell's libraries: animation and routing
+            { name: "motion", test: /node_modules[\\/](motion|motion-dom|motion-utils|framer-motion)[\\/]/ },
+            { name: "router", test: /node_modules[\\/](react-router|react-router-dom)[\\/]/ },
           ],
         },
       },

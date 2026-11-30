@@ -8,7 +8,7 @@
 import type { Prediction } from "../../api/types.ts";
 import { useModel } from "../context.ts";
 import { formatTime } from "../format.ts";
-import { classTone, confidenceText, gateView, predictionAt, topClass, ttfText } from "../state/predictions.ts";
+import { classTone, confidenceText, gateView, inferenceOffText, predictionAt, topClass, ttfText } from "../state/predictions.ts";
 import { useStore } from "../state/store.ts";
 import { StateBadge } from "./StateBadge.tsx";
 
@@ -41,7 +41,7 @@ function InferenceLine() {
   if (!info.enabled) {
     return (
       <p className="small" data-testid="prediction-off">
-        Live inference is off. {info.reason ?? ""}
+        {inferenceOffText(info.reason)}
       </p>
     );
   }

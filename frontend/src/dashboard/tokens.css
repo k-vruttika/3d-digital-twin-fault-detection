@@ -1,136 +1,175 @@
 /*
- * LineTwin design tokens (DESIGN.md §2–§4, §7). The only place hex values live in the dashboard CSS.
- * Dark ("night shift") is the default; light ("day shift") via :root[data-theme="light"].
- * frontend/scripts/check-contrast.mjs reads this file and asserts the WCAG ratios in DESIGN.md §3.5
- * (it runs as part of `npm --prefix frontend test`). Keep every colour a literal #RRGGBB or
- * rgb(r g b / a) so the script can parse it.
+ * LineTwin design tokens, v2 "Blush glass" (DESIGN.md). Values come from design-ref/acc_blush_*.html
+ * and design-ref/UI_REDESIGN_PROMPT.md. The only place colours live in the dashboard CSS.
+ * Light is the off-white / greige glass, dark the black / charcoal glass; data-theme on <html>.
+ * frontend/scripts/check-contrast.mjs reads this file (it runs as part of `npm test`): keep every
+ * colour a literal #RRGGBB or rgb(r g b / a) / rgba(r,g,b,a) so it can parse it.
  */
 :root {
-  /* surfaces: one graphite family */
-  --surface-0: #0D0F12;
-  --surface-1: #14171B;
-  --surface-2: #1B1F24;
-  --surface-3: #242930;
-  --hud: rgb(20 23 27 / 0.88);
-  --hairline: #2A3037;
-  --hairline-strong: #3A424B;
-  --text-1: #ECEEF0;
-  --text-2: #A7AFB8;
-  --text-3: #8E97A1;
-
-  /* brand accent: bone (interaction only, never status) */
-  --accent: #E8DFC8;
-  --on-accent: #0D0F12;
-
-  /* status: fills (dots, badge fills and borders, chart markers, 3D) */
-  --st-running: #6FC28E;
-  --st-inactive: #A0A8B1;
-  --st-warning: #F4A42C;
-  --st-fault: #FF5B4F;
-  --st-maintenance: #6E9BFF;
-  --st-unusual: #C58AFF;
-  --st-degraded: #E6DC5A;
-  --st-explained: #3FE0E8;
-  /* status as text on a surface or on its own tint */
-  --st-running-ink: #6FC28E;
-  --st-inactive-ink: #A0A8B1;
-  --st-warning-ink: #F4A42C;
-  --st-fault-ink: #FF6E63;
-  --st-maintenance-ink: #7DA6FF;
-  --st-unusual-ink: #C58AFF;
-  --st-degraded-ink: #E6DC5A;
-  --st-explained-ink: #3FE0E8;
-  /* text on a solid status fill */
-  --on-status: #0D0F12;
-  /* how much status colour a tinted badge / row carries (color-mix into --surface-1) */
-  --tint: 14%;
-
-  /* the light machine body the HUD glass is checked against (3D config `body`) */
-  --scene-body: #B8C0C8;
-
-  color-scheme: dark;
-}
-
-:root[data-theme="light"] {
-  --surface-0: #F2F1ED;
-  --surface-1: #FBFAF8;
-  --surface-2: #F2F0EB;
-  --surface-3: #EAE7E0;
-  --hud: rgb(251 250 248 / 0.9);
-  --hairline: #DAD6CC;
-  --hairline-strong: #C4BFB3;
-  --text-1: #15181C;
-  --text-2: #4A525B;
-  --text-3: #5C646D;
-
-  --accent: #2B2620;
-  --on-accent: #FBFAF8;
-
-  --st-running: #2F6E1F;
-  --st-inactive: #5C646D;
-  --st-warning: #AD620C;
-  --st-fault: #C6413C;
-  --st-maintenance: #3C6EC0;
-  --st-unusual: #794DA5;
-  --st-degraded: #786914;
-  --st-explained: #217F96;
-  --st-running-ink: #2F6E1F;
-  --st-inactive-ink: #5C646D;
-  --st-warning-ink: #8A4D08;
-  --st-fault-ink: #A3302C;
-  --st-maintenance-ink: #30599F;
-  --st-unusual-ink: #794DA5;
-  --st-degraded-ink: #6A5D10;
-  --st-explained-ink: #1A6676;
-  --on-status: #FFFFFF;
-  --tint: 12%;
-
-  --scene-body: #B8C0C8;
-
+  /* page behind the glass: warm greige gradient (the factory illustration sits on it) */
+  --page-from: #EFECE6;
+  --page-to: #C4BEB4;
+  /* glass */
+  --g-frame: rgba(255, 255, 255, 0.08);
+  --g-surface: rgba(238, 238, 250, 0.18);
+  --g-card: rgba(250, 250, 255, 0.36);
+  --g-card2: rgba(255, 255, 255, 0.55);
+  --g-dim: rgba(255, 255, 255, 0.22);
+  --g-stage: rgba(255, 255, 255, 0.14);
+  --g-edge: rgba(255, 255, 255, 0.55);
+  --g-pill: rgba(70, 68, 64, 0.7); /* mockup .55, raised so the pill text reaches AA */
+  --g-hover: rgba(255, 255, 255, 0.5);
+  /* glass tint and edge sheen (cool blue / violet), and the glows behind the glass */
+  --g-tint: rgba(150, 160, 255, 0.14);
+  --g-sheen: rgba(255, 255, 255, 0.7);
+  --g-edge-strong-tint: rgba(170, 180, 255, 0.6);
+  --glow-1: rgba(128, 150, 255, 0.34);
+  --glow-2: rgba(186, 150, 255, 0.28);
+  --glow-3: rgba(120, 196, 255, 0.24);
+  /* popovers (status panel, menus): opaque, since a blur nested inside another glass layer
+     cannot reach the page behind it */
+  --g-popover: #FAF9F6;
+  /* text and lines */
+  --ink: #1E1E1C;
+  --muted: #4E4D4A; /* prompt #6B6A66, darkened to reach AA over the darkest greige under the glow */
+  --line: #BDBAB2;
+  --line-strong: #8F8C85;
+  /* top pills: inactive translucent grey with light text, active white with dark text */
+  --pill-ink: #F2F1EC;
+  --pill-active: #FFFFFF;
+  --pill-active-ink: #1E1E1C;
+  /* dark chips: status tags, REPLAY bar, calendar button */
+  --chip: #2A2A28;
+  --chip-ink: #F2F1EC;
+  /* accent (both themes): blush pink, never a status */
+  --accent: #FFB3C7;
+  --accent-ink: #1E1E1C;
+  /* status (same meaning in both themes): fills for dots, rings, bars, the 3D scene */
+  --warn: #E39B1B;
+  --fault: #E0605A;
+  --ok: #4FA36B;
+  --unusual: #8B6FE0;
+  --idle: #8A8983;
+  /* status as text (darker in the light theme so it reaches WCAG AA on the glass) */
+  --warn-ink: #7A4C00;
+  --fault-ink: #96322D;
+  --ok-ink: #285E3B;
+  --unusual-ink: #553EA6;
+  --idle-ink: #4E4D4A;
+  /* status dots on dark chips (tags): the fills in light, lighter in dark so they stay visible */
+  --warn-dot: #E39B1B;
+  --fault-dot: #E0605A;
+  --ok-dot: #4FA36B;
+  --unusual-dot: #8B6FE0;
+  --idle-dot: #8A8983;
+  /* worst-case backdrop the glass is checked against: the darkest page colour under the strongest glow */
+  --backdrop: #ADAFC8;
+  --shadow-frame: 0 30px 80px rgba(0, 0, 0, 0.25);
+  --shadow-lift: 0 14px 34px rgba(0, 0, 0, 0.14);
+  --shadow-pill: 0 6px 18px rgba(0, 0, 0, 0.18);
+  --scrim: rgba(20, 20, 18, 0.35);
+  --g-edge-strong: rgba(255, 255, 255, 0.85);
+  /* the isometric machine models in the twin preview, same in both themes: body (mockup greys),
+     graphite parts, belt, cardboard, panels, glass */
+  --iso-body-top: #DAD7CF;
+  --iso-body-left: #BEBBB3;
+  --iso-body-right: #ACA9A1;
+  --iso-hover: #ECE9E2;
+  --iso-dark-top: #5E6274;
+  --iso-dark-left: #464A5C;
+  --iso-dark-right: #373B4C;
+  --iso-belt-top: #33374A;
+  --iso-belt-left: #2A2E3E;
+  --iso-belt-right: #232634;
+  --iso-item-top: #DDBF8E;
+  --iso-item-left: #C2A06E;
+  --iso-item-right: #A9895A;
+  --iso-panel-top: #7C8196;
+  --iso-panel-left: #62677C;
+  --iso-panel-right: #4F5468;
+  --iso-glass-top: rgba(170, 190, 255, 0.18);
+  --iso-glass-left: rgba(150, 175, 255, 0.24);
+  --iso-glass-right: rgba(130, 160, 255, 0.3);
+  --iso-glass-edge: rgba(220, 230, 255, 0.55);
+  --iso-tread: rgba(255, 255, 255, 0.45);
+  --iso-shadow: rgba(10, 12, 30, 0.28);
+  --iso-lamp-off: #2C2F3D;
+  /* timeline REPLAY bar track (on the dark chip) and plots (white PNGs) */
+  --tl-track: rgba(255, 255, 255, 0.25);
+  --plot-bg: #FFFFFF;
   color-scheme: light;
 }
 
+:root[data-theme="dark"] {
+  --page-from: #2A2F38;
+  --page-to: #0E1014;
+  --g-frame: rgba(18, 20, 36, 0.32);
+  --g-surface: rgba(16, 18, 34, 0.24);
+  --g-card: rgba(36, 40, 64, 0.44);
+  --g-card2: rgba(54, 58, 88, 0.5);
+  --g-dim: rgba(36, 40, 64, 0.36);
+  --g-stage: rgba(26, 30, 52, 0.22);
+  --g-edge: rgba(170, 180, 255, 0.14);
+  --g-pill: rgba(56, 60, 92, 0.58);
+  --g-hover: rgba(70, 74, 112, 0.6);
+  --g-tint: rgba(120, 130, 255, 0.12);
+  --g-sheen: rgba(190, 200, 255, 0.14);
+  --glow-1: rgba(84, 104, 255, 0.3);
+  --glow-2: rgba(150, 90, 255, 0.24);
+  --glow-3: rgba(60, 160, 255, 0.18);
+  --g-popover: #21243A;
+  --ink: #F1F0EA;
+  --muted: #A3A29C;
+  --line: #45443F;
+  --line-strong: #6A6963;
+  --pill-ink: #F1F0EA;
+  --pill-active: #FFB3C7;
+  --pill-active-ink: #1E1E1C;
+  --chip: #3A3A36;
+  --chip-ink: #F1F0EA;
+  --warn-ink: #E39B1B;
+  --fault-ink: #EE7A74;
+  --ok-ink: #6CBF86;
+  --unusual-ink: #A891F0;
+  --idle-ink: #A3A29C;
+  --warn-dot: #E39B1B;
+  --fault-dot: #EE7A74;
+  --ok-dot: #6CBF86;
+  --unusual-dot: #A891F0;
+  --idle-dot: #A3A29C;
+  --backdrop: #364070;
+  --shadow-frame: 0 30px 80px rgba(0, 0, 0, 0.45);
+  --shadow-lift: 0 14px 34px rgba(0, 0, 0, 0.35);
+  --shadow-pill: 0 6px 18px rgba(0, 0, 0, 0.35);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --g-edge-strong: rgba(255, 255, 255, 0.2);
+  color-scheme: dark;
+}
+
 :root {
-  /* type (DESIGN.md §2) */
-  --font-display: "Barlow Condensed", "Archivo Narrow", "Liberation Sans Narrow", sans-serif;
-  --font-body: "IBM Plex Sans", "Source Sans 3", "Noto Sans", sans-serif;
-  --font-mono: "IBM Plex Mono", "Source Code Pro", "Noto Sans Mono", monospace;
-  --type-micro: 11px;
-  --type-body: 13px;
-  --type-title: 16px;
-  --type-display: 40px;
-  --lh-micro: 16px;
-  --lh-body: 20px;
-  --lh-title: 24px;
-  --lh-display: 48px;
-  --tracking-micro: 0.08em;
-
-  /* space: 8 px rhythm (DESIGN.md §4) */
-  --s-1: 4px;
-  --s-2: 8px;
-  --s-3: 16px;
-  --s-4: 24px;
-  --s-5: 32px;
-  --s-6: 48px;
-
-  /* depth: the modal is the only element with a shadow (DESIGN.md §4) */
-  --scrim: rgb(0 0 0 / 0.55);
-  --shadow-modal: 0 24px 64px rgb(0 0 0 / 0.5);
-
-  /* edges */
-  --radius-panel: 8px;
-  --radius-control: 4px;
-  --topbar-h: 48px;
-
-  /* motion (DESIGN.md §7) */
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-  --dur-1: 120ms;
-  --dur-2: 200ms;
+  /* type */
+  --font-ui: "General Sans", "Satoshi", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  /* glass blur (prompt: blur(18px) saturate(140%)) */
+  --blur-frame: blur(18px) saturate(140%);
+  --blur-card: blur(20px);
+  /* radii (mockup) */
+  --r-frame: 44px;
+  --r-surface: 32px;
+  --r-card: 28px;
+  --r-stage: 22px;
+  --r-row: 16px;
+  /* motion: 150–350 ms, ease-out */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur: 250ms;
+  --dur-slow: 350ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --dur-1: 0ms;
-    --dur-2: 0ms;
+    --dur-fast: 0ms;
+    --dur: 0ms;
+    --dur-slow: 0ms;
   }
 }

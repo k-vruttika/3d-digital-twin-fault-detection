@@ -1,69 +1,32 @@
 /*
- * Self-hosted fonts (DESIGN.md §2). The .woff2 files and their OFL licences live in ./fonts/.
- * `font-display: swap`: text renders at once in the fallback stack (tokens.css) and switches when a
- * file has loaded, so a missing file never blocks or breaks the page.
- * Weight 200 is only ever used at >= 40 px.
+ * Fonts (DESIGN.md): General Sans for the UI and the big light KPI numbers (local files in ./fonts/,
+ * Fontshare, ITF Free Font License), JetBrains Mono for technical labels (@fontsource, OFL).
+ * `font-display: swap`: text renders at once in the fallback and switches when a file has loaded,
+ * so a missing file never blocks or breaks the page.
  */
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+
 @font-face {
-  font-family: "Barlow Condensed";
+  font-family: "General Sans";
   font-style: normal;
-  font-weight: 200;
+  font-weight: 300;
   font-display: swap;
-  src: url("./fonts/BarlowCondensed-ExtraLight.woff2") format("woff2");
+  src: url("./fonts/GeneralSans-Light.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Barlow Condensed";
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-  src: url("./fonts/BarlowCondensed-ExtraBold.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "IBM Plex Sans";
+  font-family: "General Sans";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("./fonts/IBMPlexSans-Regular.woff2") format("woff2");
+  src: url("./fonts/GeneralSans-Regular.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "IBM Plex Sans";
+  font-family: "General Sans";
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("./fonts/IBMPlexSans-Medium.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "IBM Plex Sans";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("./fonts/IBMPlexSans-SemiBold.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 200;
-  font-display: swap;
-  src: url("./fonts/IBMPlexMono-ExtraLight.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("./fonts/IBMPlexMono-Regular.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("./fonts/IBMPlexMono-Medium.woff2") format("woff2");
+  src: url("./fonts/GeneralSans-Medium.woff2") format("woff2");
 }
