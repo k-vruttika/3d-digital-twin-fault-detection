@@ -4,6 +4,7 @@
  */
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
 
 import "./dashboard/styles.css";
 import { Dashboard } from "./dashboard/Dashboard.tsx";
@@ -19,6 +20,8 @@ const services = createServices({ baseUrl });
 
 createRoot(rootElement).render(
   <StrictMode>
-    <Dashboard services={services} />
+    <BrowserRouter>
+      <Dashboard services={services} />
+    </BrowserRouter>
   </StrictMode>,
 );

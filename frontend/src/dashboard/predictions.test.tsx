@@ -186,7 +186,7 @@ describe("unusual-behaviour visual", () => {
 // ---------------------------------------------------------------------------- model + engine
 describe("part highlights", () => {
   it("come from supervised attributions and clear on NORMAL or when stale", async () => {
-    const h = renderDashboard({ auth: OPERATOR });
+    const h = renderDashboard({ auth: OPERATOR, route: "/twin" });
     await waitFor(() => {
       expect(h.model.engineReady.get()).toBe(true);
     });
@@ -214,7 +214,7 @@ describe("part highlights", () => {
 
 describe("Part C group 1: display fixes", () => {
   it("keeps the last highlight while the alarm stays on, labelled with its window, and clears with the alarm", async () => {
-    const h = renderDashboard({ auth: OPERATOR });
+    const h = renderDashboard({ auth: OPERATOR, route: "/twin" });
     await waitFor(() => {
       expect(h.model.engineReady.get()).toBe(true);
     });
@@ -287,7 +287,7 @@ describe("Part C group 1: display fixes", () => {
   });
 
   it("the model holds the 3D outline and shows the intermittent label", async () => {
-    const h = renderDashboard({ auth: OPERATOR });
+    const h = renderDashboard({ auth: OPERATOR, route: "/twin" });
     await waitFor(() => {
       expect(h.model.engineReady.get()).toBe(true);
     });
@@ -347,7 +347,7 @@ describe("Part C group 3: model drift", () => {
     expect(banner.textContent).toContain("Model drift on CNC-01");
     expect(banner.textContent).toContain("DEGRADED");
     expect(screen.getByTestId("drift-note-CNC-01").textContent).toContain("load PSI 9.20 vs alert level 2.00");
-    fireEvent.click(screen.getByTestId("tab-prediction"));
+    fireEvent.click(screen.getByTestId("nav-predictions"));
     await waitFor(() => {
       expect(screen.getByTestId("prediction-reliability-CNC-01").textContent).toContain("DEGRADED");
     });
@@ -373,12 +373,12 @@ describe("prediction panel", () => {
           "CNV-02": { status: "waiting", runLen: 0 },
         }),
       ],
+      route: "/predictions",
     });
     act(() => {
       h.model.setPrediction(pred({ horizonS: 10, probs: { NORMAL: 0.8, WARNING: 0.15, FAULT: 0.05 } }));
       h.model.setPrediction(pred());
     });
-    fireEvent.click(screen.getByTestId("tab-prediction"));
     await waitFor(() => {
       expect(screen.getByTestId("prediction-model").textContent).toContain("linetwin-gru v1 (gru seed 0)");
     });
@@ -403,26 +403,29 @@ describe("prediction panel", () => {
   });
 
   it("details of the selected machine: attributions with their window, the detector", () => {
-    const h = renderDashboard({ auth: OPERATOR, routes: [predictRoute({ "CNC-01": { status: "predict", runLen: 30 } })] });
+    const h = renderDashboard({ auth: OPERATOR, routes: [predictRoute({ "CNC-01": { status: "predict", runLen: 30 } })], route: "/predictions" });
     act(() => {
       h.model.setPrediction(pred({ anomalyFlag: true, anomalyScore: 0.25 }));
       h.model.select("CNC-01");
     });
-    fireEvent.click(screen.getByTestId("tab-prediction"));
     expect(screen.getByTestId("prediction-attributions").textContent).toContain("vib → spindle_bearing (+0.70)");
     expect(screen.getByTestId("prediction-attributions").textContent).toContain("explains the window ending 00:00:04");
     expect(screen.getByTestId("prediction-anomaly").textContent).toContain("cause unknown");
     expect(screen.getByTestId("prediction-alarm").textContent).toBe("on");
+    cleanup();
+    const page = renderDashboard({ auth: OPERATOR, routes: [predictRoute({ "CNC-01": { status: "predict", runLen: 30 } })], route: "/machines/CNC-01" });
+    act(() => {
+      page.model.setPrediction(pred({ anomalyFlag: true, anomalyScore: 0.25 }));
+    });
     expect(screen.getByTestId("details-prediction").textContent).toContain("WARNING");
   });
 
   it("details show no stale alarm or score once the machine has stopped", () => {
-    const h = renderDashboard({ auth: OPERATOR, states: { "CNC-01": "FAULT" } });
+    const h = renderDashboard({ auth: OPERATOR, states: { "CNC-01": "FAULT" }, route: "/predictions" });
     act(() => {
       h.model.setPrediction(pred({ anomalyFlag: true, anomalyScore: 16.2 }));
       h.model.select("CNC-01");
     });
-    fireEvent.click(screen.getByTestId("tab-prediction"));
     expect(screen.getByTestId("prediction-details-gate").textContent).toBe("No prediction (machine stopped)");
     expect(screen.queryByTestId("prediction-alarm")).toBeNull();
     expect(screen.queryByTestId("prediction-anomaly")).toBeNull();
@@ -433,15 +436,14 @@ describe("prediction panel", () => {
       pathOf(c) === "/predict"
         ? { body: { inference: { enabled: false, state: "off", reason: "live inference is off" }, machines: {} } }
         : undefined;
-    renderDashboard({ auth: OPERATOR, routes: [off] });
-    fireEvent.click(screen.getByTestId("tab-prediction"));
+    renderDashboard({ auth: OPERATOR, routes: [off], route: "/predictions" });
     await waitFor(() => {
       expect(screen.getByTestId("prediction-off").textContent).toContain("Live inference is off");
     });
   });
 
   it("replay shows the stored predictions as they were at time t", async () => {
-    const h = renderDashboard({ auth: OPERATOR });
+    const h = renderDashboard({ auth: OPERATOR, route: "/twin" });
     await waitFor(() => {
       expect(h.model.engineReady.get()).toBe(true);
     });
@@ -461,10 +463,10 @@ describe("prediction panel", () => {
         "2026-01-01T00:00:10Z",
       );
     });
-    fireEvent.click(screen.getByTestId("tab-prediction"));
+    expect(h.engine.highlights.get("CNC-01")?.[0]?.part).toBe("spindle_bearing");
+    fireEvent.click(screen.getByTestId("nav-predictions"));
     expect(screen.getByTestId("prediction-cell-CNC-01-30").textContent).toContain("FAULT");
     expect(screen.getByTestId("prediction-gate-INSP-01").textContent).toBe("No recent prediction"); // 9 s old
-    expect(h.engine.highlights.get("CNC-01")?.[0]?.part).toBe("spindle_bearing");
   });
 });
 
@@ -482,8 +484,8 @@ describe("alerts panel", () => {
           message: "CNC-01: unusual behaviour, cause unknown",
         }),
       ],
+      route: "/predictions/alerts",
     });
-    fireEvent.click(screen.getByTestId("tab-alerts"));
     const row = screen.getByTestId("alert-a1");
     expect(row.className).toContain("kind-unusual");
     expect(screen.getAllByTestId("kind-unusual_behaviour")[0]?.textContent).toContain("cause unknown");

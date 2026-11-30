@@ -26,7 +26,7 @@ uv run poe frontend           # terminal 2
 ```
 
 - **Ending the replay:** `uv run poe minimal --no-loop` stops at the end of the file instead of looping (the default in `sources.yaml`). Every machine then turns semi-transparent (STALE, after 3 s) and grey (OFFLINE, after 5 s); the thresholds are in `sources.yaml` `ingest`.
-- **Backend with API keys:** if `.env` sets `LINETWIN_API_KEYS_*`, a key is needed. The dashboard asks for it in the header (memory or sessionStorage only). The dev page reads a viewer key from `frontend/.env.local` (gitignored; Vite reads it at start-up):
+- **Backend with API keys:** if `.env` sets `LINETWIN_API_KEYS_*`, a key is needed. The dashboard asks for it in the status panel (the round button left of the title; memory or sessionStorage only). The dev page reads a viewer key from `frontend/.env.local` (gitignored; Vite reads it at start-up):
 
   ```text
   VITE_LINETWIN_API_KEY=<viewer key>
@@ -214,26 +214,45 @@ uv run poe frontend                           # terminal 2 -> http://127.0.0.1:5
 uv run poe up; uv run poe dev --source mock   # live simulator instead: commands and scenario injection work
 ```
 
-The backend URL comes from `VITE_LINETWIN_API_URL` (default `http://127.0.0.1:8000`). With API keys configured, enter one in the header.
+The backend URL comes from `VITE_LINETWIN_API_URL` (default `http://127.0.0.1:8000`). With API keys configured, enter one in the status panel: the round cube button left of the title. The panel opens by itself while the backend needs a key.
 
-### Layout
+### Layout (v2 "Blush glass", [ADR 0032](adr/0032-dashboard-routes-glass-ui.md), rules in [DESIGN.md](../DESIGN.md))
 
-| Area | What it holds |
-|---|---|
-| Header | line id, connection pill, Replay button, API key field and role, "Key labels / All labels" toggle, light / dark theme |
-| Banners | connection (while not connected), REPLAY bar (timeline, play, speeds, return to live) |
-| Left | machine list: state badge, root cause ("BLOCKED by CNC-01"), DQ flag, active alert count |
-| Centre | 3D view; below it the tabs Live charts, History, Alerts, Sources, Scenario (sim; only with the capability), Prediction and What-if |
-| Right | details of the selected machine (state with reason, readings with units, data quality, active alerts) and the command panel |
+One frosted-glass frame sits over a full-screen factory illustration.
 
-- **Widths:** the grid is tuned for windows 1280 and 1920 px wide; the side columns widen from 1700 px.
-- **Themes:** light and dark use CSS tokens on `:root[data-theme]`. The choice is a display preference kept in localStorage, and the 3D scene follows it (`engine.setTheme`).
+- **Top row:**
+  - the title tab, with the status button for connection, API key and role, and the 3D label mode;
+  - pill tabs for the pages, plus More (System, About);
+  - the Light/Dark toggle.
+- **Inside the frame:**
+  - the system banners: connection while not connected, model drift, and the REPLAY band with play, speeds, scrubber and return to live;
+  - then the current page, with its sub-pills as a second row.
+
+Every page is a real URL (`react-router-dom`):
+
+| URL | Page | What it holds |
+|---|---|---|
+| `/` | Overview | focus machine and vitals; sub-pills for the focus (All machines, one per machine), Buffers (`?show=buffers`) and Data sources (`?show=sources`); live twin preview (SVG, live tags); vibration (last 15 min, measured); AI prediction; alerts; "About these predictions"; timeline |
+| `/twin` | Live Twin | the 3D view; key / all labels; Replay; the machine strip: state badge, root cause ("BLOCKED by CNC-01"), DQ flag, active alert count, buffer status between machines |
+| `/machines` | Machines | one card per machine: state, key readings, +30 s prediction, alerts |
+| `/machines/:id` (`/history`) | Machine | details (state with reason, readings with units, data quality, active alerts), commands, live charts or stored history |
+| `/predictions`, `/predictions/alerts` | AI Predictions | the predictions table and the full "About these predictions"; the alerts list |
+| `/lab`, `/lab/fault-injection` | Simulation Lab | what-if; scenario injection (simulation only; without the capability the page says why) |
+| `/replay` | Replay | stored history of a machine, Replay, timeline |
+| `/research`, `/research/:name` | Research | the generated reports in `experiments/results/`, read at build time |
+| `/system`, `/system/drift`, `/system/audit` | System | sources and ingestion; drift notices and reliability per machine; the line's command audit |
+| `/about` | About | the project and the model card |
+
+- **Loading:** Overview is in the main bundle; the other pages load on first visit (`pages/lazyPages.ts`).
+- **Widths:** the frame fills the viewport height evenly; the Overview grid has three columns, two below 1280 px and one below 900 px.
+- **Themes:** CSS tokens on `:root[data-theme]` (`tokens.css`), kept in localStorage. The 3D scene follows the theme (`engine.setTheme`), and the two background scenes cross-fade.
+- **Contrast:** `scripts/check-contrast.mjs` (part of `npm test`) checks the glass against WCAG AA.
+- **Motion:** `motion`, 150–350 ms ease-out (sliding pill highlights, page and card entry, KPI numbers). It never delays data and respects `prefers-reduced-motion`.
 - **Keyboard:**
-  - a skip link jumps to the 3D view;
-  - the machine list is a listbox: arrow keys and Home / End move, Escape clears the selection;
-  - tabs move with the arrow keys;
-  - dialogs take the focus, and Escape cancels them.
-- **Screen readers:** state badges always carry text, and the connection banner and command results are `aria-live`.
+  - a skip link jumps to the page content;
+  - the machine strip on Live Twin is a listbox: arrow keys and Home / End move, Escape clears the selection;
+  - the More menu, the status panel and dialogs close with Escape.
+- **Screen readers:** state badges always carry text, KPI numbers carry their exact value as their label, and the connection banner and command results are `aria-live`.
 
 ### Connection, auth and roles
 
@@ -248,7 +267,7 @@ The backend URL comes from `VITE_LINETWIN_API_URL` (default `http://127.0.0.1:80
 
   While not connected, a banner says the data may be out of date. Every operator button (commands, acknowledge, scenario, source switch) is then disabled, with the reason as its tooltip.
 - **API key** (`state/auth.ts`, `state/session.ts`):
-  - Entered in the header and checked with `GET /auth/me`, which shows the role: anonymous viewer, viewer or operator. The dashboard then loads the layout and connects the stream with that key.
+  - Entered in the status panel and checked with `GET /auth/me`, which shows the role: anonymous viewer, viewer or operator. The dashboard then loads the layout and connects the stream with that key.
   - Kept in memory, or in sessionStorage with "remember in this tab". Never written to localStorage and never put in a URL: REST sends it as `X-API-Key`, the WebSocket in its first frame (tested).
 - **Roles:** viewers see everything read-only. The command panel, Acknowledge, scenario injection and source switching appear only for operators.
 
@@ -258,7 +277,7 @@ The backend URL comes from `VITE_LINETWIN_API_URL` (default `http://127.0.0.1:80
 - **History** (`charts/HistoryPanel.tsx`): one sensor at a time. Range presets (15 min, 1 h, 6 h, 24 h, all), drag across the plot to zoom, and a reset button; no zoom plugin.
   - The resolution follows the visible span: raw up to 30 min, 1-minute buckets up to 24 h, 10-minute buckets beyond. Buckets show the mean with a min–max band.
   - Ranges are anchored at the newest event time (or the replay time), never at the wall clock, and do not reach back before the first stored event.
-  - The chart fills the rest of the bottom panel (flex column), so its axis labels stay visible at 1280 and 1920 px; the e2e and screenshot specs check that the canvas lies inside the panel.
+  - The chart fills the rest of its card on the machine page (flex column), so its axis labels stay visible at 1280 and 1920 px; the e2e and screenshot specs check that the canvas lies inside the panel.
 - **Missing values are gaps, never zero** (`charts/series.ts`):
   - A missing sensor value (null, or absent from the JSON) and an empty bucket become `y: null`.
   - A time gap longer than 3 median sample intervals, or a missing bucket, inserts a null point.

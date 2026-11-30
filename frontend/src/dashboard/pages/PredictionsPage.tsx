@@ -1,0 +1,43 @@
+/** AI Predictions: sub-pills Predictions (table, selected machine, the full "About these predictions") and Alerts. */
+import { AlertsPanel } from "../components/AlertsPanel.tsx";
+import { PredictionPanel } from "../components/PredictionPanel.tsx";
+import { useModel } from "../context.ts";
+import { groupAlerts } from "../state/alerts.ts";
+import { useStore } from "../state/store.ts";
+import { SubPills } from "../shell/SubPills.tsx";
+import { GlassCard } from "../ui/GlassCard.tsx";
+import { Page } from "./Page.tsx";
+
+export function PredictionsPage({ tab }: { tab: "predictions" | "alerts" }) {
+  const alerts = useStore(useModel().alerts);
+  const unacked = groupAlerts(alerts.values()).activeUnacked.length;
+  return (
+    <Page testId={`page-${tab}`}>
+      <SubPills
+        id="predictions"
+        label="AI Predictions"
+        items={[
+          { key: "predictions", label: "Predictions", to: "/predictions", active: tab === "predictions", testId: "tab-prediction" },
+          {
+            key: "alerts",
+            label: unacked > 0 ? `Alerts · ${String(unacked)} unacked` : "Alerts",
+            to: "/predictions/alerts",
+            active: tab === "alerts",
+            testId: "tab-alerts",
+          },
+        ]}
+      />
+      <div className="grid grid-single">
+        {tab === "predictions" ? (
+          <GlassCard title="Predictions" subtitle="per machine · +10 s and +30 s · calibrated, with conformal sets" className="span-all">
+            <PredictionPanel />
+          </GlassCard>
+        ) : (
+          <GlassCard title="Alerts" subtitle="ISA-18.2 · active unacknowledged, active acknowledged, cleared unacknowledged" className="span-all">
+            <AlertsPanel />
+          </GlassCard>
+        )}
+      </div>
+    </Page>
+  );
+}

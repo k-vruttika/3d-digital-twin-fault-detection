@@ -73,3 +73,9 @@ export function formatAge(ms: number | null): string {
 export function formatPct(v: number | null | undefined): string {
   return v === null || v === undefined ? "–" : `${v.toFixed(1)} %`;
 }
+
+/** "line1" -> "Line 1" (any other id as it is). */
+export function lineName(lineId: string): string {
+  const m = /^line[-_ ]?(\d+)$/i.exec(lineId);
+  return m === null ? lineId : `Line ${m[1] ?? ""}`;
+}

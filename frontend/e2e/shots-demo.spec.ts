@@ -12,7 +12,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 
-import { expectBadge, openDashboard } from "./helpers.ts";
+import { expectBadge, openDashboard, openMachine, openTab, setTheme } from "./helpers.ts";
 
 const MACHINE = "CNC-01";
 
@@ -30,17 +30,16 @@ async function shot(page: Page, name: string): Promise<void> {
 test("what-if projection, then load drift", async ({ page }) => {
   test.setTimeout(1_200_000); // real time: the drift needs its window and sustain time
   await openDashboard(page, env("E2E_OPERATOR_KEY"));
-  if ((await page.evaluate(() => document.documentElement.dataset.theme)) !== "dark")
-    await page.getByTestId("theme-toggle").click();
+  await setTheme(page, "dark");
   for (const id of ["CNV-01", MACHINE, "INSP-01", "CNV-02"]) await expectBadge(page, id, ["RUNNING"]);
   await page.getByTestId(`machine-item-${MACHINE}`).click();
 
   // The healthy line, predicted after its warm-up.
-  await page.getByTestId("tab-prediction").click();
+  await openTab(page, "prediction");
   await expect(page.getByTestId(`prediction-cell-${MACHINE}-30`)).toContainText("NORMAL", { timeout: 120_000 });
 
   // 1. What-if: stop the CNC for 60 s.
-  await page.getByTestId("tab-whatif").click();
+  await openTab(page, "whatif");
   await expect(page.getByTestId("whatif-run")).toBeEnabled({ timeout: 60_000 });
   await page.getByTestId("whatif-machine").selectOption(MACHINE);
   await page.getByTestId("whatif-type").selectOption("STOP");
@@ -67,15 +66,16 @@ test("what-if projection, then load drift", async ({ page }) => {
   await expectBadge(page, MACHINE, ["RUNNING"], 5_000);
 
   // 2. Drift: a load above anything trained.
+  await openMachine(page, MACHINE);
   await page.getByTestId("input-load").fill("120");
   await page.getByTestId("cmd-SET_LOAD").click();
   await expect(page.getByTestId("command-status")).toHaveText("EXECUTED", { timeout: 30_000 });
   await expect(page.getByTestId("drift-banner")).toBeVisible({ timeout: 600_000 });
   await expect(page.getByTestId(`drift-note-${MACHINE}`)).toContainText("load PSI");
-  await page.getByTestId("tab-prediction").click();
+  await openTab(page, "prediction");
   await expect(page.getByTestId(`prediction-reliability-${MACHINE}`)).toContainText("DEGRADED", { timeout: 60_000 });
   await shot(page, "prediction_drift");
-  await page.getByTestId("tab-alerts").click();
+  await openTab(page, "alerts");
   await expect(page.getByTestId("alert-group-activeUnacked")).toContainText("model drift");
   await shot(page, "alerts_drift");
 });

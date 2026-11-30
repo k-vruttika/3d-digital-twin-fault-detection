@@ -316,3 +316,10 @@ export function gateView(
   const status: GateStatus = local === "predict" ? "predict" : g.status;
   return { status, text: gateText(status, g.runLen, g.window) };
 }
+
+/** "Live inference is off." with the backend's reason, without saying it twice. */
+export function inferenceOffText(reason: string | null | undefined): string {
+  if (reason === null || reason === undefined || reason.trim() === "") return "Live inference is off.";
+  if (/^live inference is off/i.test(reason)) return `Live inference is off${reason.slice("live inference is off".length)}`;
+  return `Live inference is off. ${reason}`;
+}

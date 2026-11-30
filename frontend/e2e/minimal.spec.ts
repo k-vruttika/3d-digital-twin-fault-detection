@@ -1,10 +1,10 @@
 /**
- * Minimal mode (file source + SQLite, no Docker): the dashboard loads, lists the machines,
- * shows a selected machine's details and chart, and a replay scrub changes the 3D state.
+ * Minimal mode (file source + SQLite, no Docker): the dashboard loads, Live Twin lists the machines,
+ * a machine's page shows its details and charts, and a replay scrub changes the 3D state.
  */
 import { expect, test } from "@playwright/test";
 
-import { engineLabel, expectChartInsidePanel, moments, openDashboard, scrubTo } from "./helpers.ts";
+import { engineLabel, expectChartInsidePanel, moments, openDashboard, openTwin, scrubTo } from "./helpers.ts";
 
 test("dashboard on minimal mode: machines, details, chart, replay scrub", async ({ page }) => {
   const m = moments();
@@ -17,8 +17,9 @@ test("dashboard on minimal mode: machines, details, chart, replay scrub", async 
     await expect(page.getByTestId(`machine-item-${id}`).locator(".badge")).toBeVisible();
   }
 
-  // selecting a machine shows its details and live charts (prefilled from /history)
+  // selecting a machine and opening its page shows its details and live charts (prefilled from /history)
   await page.getByTestId(`machine-item-${m.fault.machine}`).click();
+  await page.getByTestId("twin-open-details").click();
   const details = page.getByTestId("details-panel");
   await expect(details).toContainText(m.fault.machine);
   await expect(page.getByTestId("details-readings")).toContainText("°C");
@@ -28,7 +29,8 @@ test("dashboard on minimal mode: machines, details, chart, replay scrub", async 
   await page.getByTestId("tab-history").click();
   await expectChartInsidePanel(page, "history-chart");
 
-  // replay: the 3D scene follows the scrubbed time
+  // replay on Live Twin: the 3D scene follows the scrubbed time
+  await openTwin(page);
   await page.getByTestId("enter-replay").click();
   await expect(page.getByTestId("replay-banner")).toBeVisible();
   await expect(page.getByTestId("replay-scrubber")).toBeVisible();
