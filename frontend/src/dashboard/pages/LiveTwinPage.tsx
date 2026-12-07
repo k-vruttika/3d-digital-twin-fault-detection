@@ -63,7 +63,7 @@ function TwinTools() {
         onClick={() => {
           setDecor(!decor);
         }}
-        title="Factory props (pallets, rack, forklift): decoration only. Turn them off if the 3D view runs slowly."
+        title="Factory decoration (pallets, rack, forklift, cable tray, fences, and the grey extra lines, which have no data): turn it off if the 3D view runs slowly."
         data-testid="props-toggle"
       >
         {decor ? "Props on" : "Props off"}

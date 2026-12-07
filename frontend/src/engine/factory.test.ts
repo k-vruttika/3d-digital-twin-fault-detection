@@ -1,11 +1,12 @@
 /** The factory hall (config.scene.factory): decoration only, deterministic, switchable props, freed on dispose. */
-import { GridHelper, InstancedMesh, Mesh, type Object3D } from "three";
+import { GridHelper, InstancedMesh, Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 
 import { createTestEngine, LINE } from "../test/fakes.ts";
 import { DEFAULT_CONFIG, type FactoryConfig, type VisualConfig } from "./config.ts";
-import { buildFactoryHall, makeConcreteTexture, seededRandom, wallColor } from "./factory.ts";
+import { buildFactoryHall, makeConcreteTexture, mixSrgb, seededRandom, wallColor } from "./factory.ts";
 import { GeometryCache } from "./geometry/shared.ts";
+import { computeLayout } from "./layout.ts";
 import { ResourceTracker } from "./resources.ts";
 
 const FACTORY: FactoryConfig = {
@@ -21,6 +22,8 @@ const FACTORY: FactoryConfig = {
   markingInset: 1.1,
   lineWidth: 0.1,
   walkway: { offset: 1.6, width: 1.6 },
+  extraLines: { count: 2, gap: 4.5, fade: 0.45 },
+  details: { trayHeight: 3.2, pedestalGap: 0.6, fenceGap: 0.7, fenceHeight: 1.0, postSpacing: 1.6 },
   props: true,
   seed: 7,
   colors: {
@@ -35,10 +38,16 @@ const FACTORY: FactoryConfig = {
     rackShelf: 0x7d6a58,
     cabinet: 0x8a939c,
     forklift: 0x7c8088,
+    ghost: 0xa4a8ae,
+    ghostDark: 0x868b93,
+    pedestal: 0x8f99a3,
+    panel: 0x3b4048,
   },
 };
 
-const BOUNDS = { minX: -10, maxX: 10, minZ: -1.5, maxZ: 1.5 };
+const LAYOUT = computeLayout(LINE, DEFAULT_CONFIG.layout);
+const BOUNDS = LAYOUT.bounds;
+const DEPTH = BOUNDS.maxZ - BOUNDS.minZ;
 const THEME = { floor: 0xcdcac4, background: 0xdcdde9 };
 
 function withFactory(factory: FactoryConfig = FACTORY): VisualConfig {
@@ -48,7 +57,7 @@ function withFactory(factory: FactoryConfig = FACTORY): VisualConfig {
 function build(cfg: FactoryConfig = FACTORY) {
   const shared = new ResourceTracker();
   const tracker = new ResourceTracker();
-  const hall = buildFactoryHall({ cache: new GeometryCache(shared), tracker }, BOUNDS, cfg, THEME);
+  const hall = buildFactoryHall({ cache: new GeometryCache(shared), tracker }, LAYOUT, cfg, THEME);
   return { hall, tracker };
 }
 
@@ -86,6 +95,13 @@ describe("factory hall helpers", () => {
     expect(wallColor(0x204060, 0x204060, 0.5)).toBe(0x204060);
   });
 
+  it("mixSrgb mixes each channel on screen values and clamps", () => {
+    expect(mixSrgb(0x000000, 0xffffff, 0.5)).toBe(0x808080);
+    expect(mixSrgb(0x204060, 0x0, 0)).toBe(0x204060);
+    expect(mixSrgb(0x204060, 0xffffff, 3)).toBe(0xffffff);
+    expect(mixSrgb(0xff0000, 0x0000ff, 0.5)).toBe(0x800080);
+  });
+
   it("the concrete texture repeats seamlessly with darker joints on its edges", () => {
     const tex = makeConcreteTexture(new ResourceTracker(), 7, 64);
     const data = tex.image.data as Uint8Array;
@@ -96,13 +112,16 @@ describe("factory hall helpers", () => {
 });
 
 describe("buildFactoryHall", () => {
-  it("encloses the line: the hall floor reaches past the footprint by the configured margins", () => {
+  it("encloses the line and the extra lines: the floor reaches past them by the configured margins", () => {
     const { hall } = build();
-    expect(hall.extent).toEqual({ minX: -16, maxX: 16, minZ: -10.5, maxZ: 7.5 });
+    const minZ = BOUNDS.minZ - 2 * (DEPTH + 4.5) - 9;
+    expect(hall.extent).toEqual({ minX: BOUNDS.minX - 6, maxX: BOUNDS.maxX + 6, minZ, maxZ: BOUNDS.maxZ + 6 });
     const floor = hall.root.getObjectByName("factory-floor") as Mesh;
-    expect(floor.scale.x).toBe(32);
-    expect(floor.scale.y).toBe(18);
+    expect(floor.scale.x).toBeCloseTo(BOUNDS.maxX - BOUNDS.minX + 12);
+    expect(floor.scale.y).toBeCloseTo(BOUNDS.maxZ + 6 - minZ);
     expect(floor.receiveShadow).toBe(true);
+    // without extra lines the back wall comes back to the line
+    expect(build({ ...FACTORY, extraLines: { count: 0, gap: 4.5, fade: 0.45 } }).hall.extent.minZ).toBeCloseTo(BOUNDS.minZ - 9);
   });
 
   it("is decoration only: nothing pickable, nothing casts a shadow, no labels", () => {
@@ -150,8 +169,65 @@ describe("buildFactoryHall", () => {
     const instances = meshes(hall.root)
       .filter((m): m is InstancedMesh => m instanceof InstancedMesh)
       .reduce((n, m) => n + m.count, 0);
-    expect(drawCalls).toBeLessThan(40);
+    expect(drawCalls).toBeLessThan(45);
     expect(instances).toBeGreaterThan(drawCalls * 3);
+  });
+});
+
+describe("decorative extra lines", () => {
+  it("copy the line's machine shapes behind it, one set per extra line, all inside the switchable props", () => {
+    const { hall } = build();
+    const lines = hall.props.getObjectByName("factory-extra-lines");
+    expect(lines).toBeDefined();
+    const body = instancesOf(hall.props, "factory-extra-body");
+    const machines = LAYOUT.machines.size;
+    expect(body.length).toBeGreaterThanOrEqual(2 * machines);
+    // every part stands behind the real line's footprint and its fence: never in or in front of it
+    for (const name of ["factory-extra-body", "factory-extra-base"])
+      for (const [, , z] of instancesOf(hall.props, name)) expect(z ?? 0).toBeLessThan(BOUNDS.minZ - 2);
+    // the nearest copy sits one line depth plus the gap back
+    const nearest = Math.max(...body.map(([, , z]) => z ?? -Infinity));
+    expect(nearest).toBeLessThanOrEqual(BOUNDS.maxZ - (DEPTH + 4.5) + 1e-6);
+    expect(build({ ...FACTORY, extraLines: { count: 0, gap: 4.5, fade: 0.45 } }).hall.props.getObjectByName("factory-extra-lines")).toBeUndefined();
+  });
+
+  it("are clearly decorative: neutral grey, not emissive, static and never pickable", () => {
+    const { hall } = build();
+    for (const name of ["factory-extra-body", "factory-extra-base"]) {
+      const mesh = hall.props.getObjectByName(name) as InstancedMesh;
+      const mat = mesh.material as MeshStandardMaterial;
+      const hsl = { h: 0, s: 0, l: 0 };
+      mat.color.getHSL(hsl, "srgb");
+      expect(hsl.s, name).toBeLessThan(0.12); // grey: no state hue
+      expect(mat.emissive.getHex(), name).toBe(0);
+      expect(mesh.userData.noPick, name).toBe(true);
+    }
+  });
+
+  it("fade towards the theme's floor, so they sit back in light and dark", () => {
+    const colorOf = (floor: number): number => {
+      const shared = new ResourceTracker();
+      const hall = buildFactoryHall({ cache: new GeometryCache(shared), tracker: new ResourceTracker() }, LAYOUT, FACTORY, { floor, background: floor });
+      return ((hall.props.getObjectByName("factory-extra-body") as InstancedMesh).material as MeshStandardMaterial).color.getHex();
+    };
+    expect(colorOf(0x2a2d35)).toBe(mixSrgb(FACTORY.colors.ghost, 0x2a2d35, 0.45));
+    expect(colorOf(0x2a2d35)).toBeLessThan(colorOf(0xcdcac4)); // darker in the dark theme
+  });
+});
+
+describe("line details", () => {
+  it("one control pedestal (blank panel) and one cable drop per machine, behind the line; fence behind them", () => {
+    const { hall } = build();
+    const details = hall.props.getObjectByName("factory-line-details");
+    expect(details).toBeDefined();
+    const pedestals = instancesOf(hall.props, "factory-pedestals");
+    expect(pedestals.length).toBe(LAYOUT.machines.size);
+    expect(instancesOf(hall.props, "factory-pedestal-panels").length).toBe(LAYOUT.machines.size);
+    for (const [, , z] of pedestals) expect(z ?? 0).toBeLessThan(BOUNDS.minZ);
+    const rails = instancesOf(hall.props, "factory-fence-rails");
+    expect(rails.length).toBeGreaterThan(0);
+    const pedZ = Math.min(...pedestals.map(([, , z]) => z ?? 0));
+    for (const [, , z] of rails) expect(z ?? 0).toBeLessThan(pedZ);
   });
 });
 
