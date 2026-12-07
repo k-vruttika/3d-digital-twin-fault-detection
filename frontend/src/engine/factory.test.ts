@@ -1,0 +1,220 @@
+/** The factory hall (config.scene.factory): decoration only, deterministic, switchable props, freed on dispose. */
+import { GridHelper, InstancedMesh, Mesh, type Object3D } from "three";
+import { describe, expect, it } from "vitest";
+
+import { createTestEngine, LINE } from "../test/fakes.ts";
+import { DEFAULT_CONFIG, type FactoryConfig, type VisualConfig } from "./config.ts";
+import { buildFactoryHall, makeConcreteTexture, seededRandom, wallColor } from "./factory.ts";
+import { GeometryCache } from "./geometry/shared.ts";
+import { ResourceTracker } from "./resources.ts";
+
+const FACTORY: FactoryConfig = {
+  margin: { side: 6, back: 9, front: 6 },
+  wallHeight: 7,
+  dadoHeight: 1.4,
+  wallTone: 0.5,
+  slab: 6,
+  bayWidth: 6,
+  columnSize: 0.35,
+  windows: { bottom: 4.2, height: 1.6, glow: 0.5 },
+  lamps: { spacing: 4, drop: 1.6, glow: 1.2 },
+  markingInset: 1.1,
+  lineWidth: 0.1,
+  walkway: { offset: 1.6, width: 1.6 },
+  props: true,
+  seed: 7,
+  colors: {
+    safety: 0xd9b84a,
+    walkway: 0xe8e6df,
+    steel: 0x4a525c,
+    window: 0xcfe3ff,
+    lamp: 0xfff1d6,
+    wood: 0x8a6a45,
+    crate: 0x9a8064,
+    rack: 0x5a6676,
+    rackShelf: 0x7d6a58,
+    cabinet: 0x8a939c,
+    forklift: 0x7c8088,
+  },
+};
+
+const BOUNDS = { minX: -10, maxX: 10, minZ: -1.5, maxZ: 1.5 };
+const THEME = { floor: 0xcdcac4, background: 0xdcdde9 };
+
+function withFactory(factory: FactoryConfig = FACTORY): VisualConfig {
+  return { ...DEFAULT_CONFIG, scene: { factory } };
+}
+
+function build(cfg: FactoryConfig = FACTORY) {
+  const shared = new ResourceTracker();
+  const tracker = new ResourceTracker();
+  const hall = buildFactoryHall({ cache: new GeometryCache(shared), tracker }, BOUNDS, cfg, THEME);
+  return { hall, tracker };
+}
+
+function meshes(root: Object3D): Mesh[] {
+  const out: Mesh[] = [];
+  root.traverse((o) => {
+    if ("isMesh" in o) out.push(o as Mesh);
+  });
+  return out;
+}
+
+/** Instance positions of a named instanced mesh, as a comparable list. */
+function instancesOf(root: Object3D, name: string): number[][] {
+  const mesh = root.getObjectByName(name);
+  if (!(mesh instanceof InstancedMesh)) return [];
+  const out: number[][] = [];
+  for (let i = 0; i < mesh.count; i++) out.push([...mesh.instanceMatrix.array.slice(i * 16 + 12, i * 16 + 15)].map((v) => Math.round(v * 1000) / 1000));
+  return out;
+}
+
+describe("factory hall helpers", () => {
+  it("seededRandom: the same seed gives the same sequence, values in [0, 1)", () => {
+    const a = seededRandom(42);
+    const b = seededRandom(42);
+    const xs = Array.from({ length: 50 }, () => a());
+    expect(Array.from({ length: 50 }, () => b())).toEqual(xs);
+    expect(xs.every((x) => x >= 0 && x < 1)).toBe(true);
+    expect(seededRandom(43)()).not.toBe(xs[0]);
+  });
+
+  it("wallColor mixes the floor towards the background and clamps the tone", () => {
+    expect(wallColor(0x000000, 0xffffff, 0)).toBe(0x000000);
+    expect(wallColor(0x000000, 0xffffff, 1)).toBe(0xffffff);
+    expect(wallColor(0x000000, 0xffffff, 2)).toBe(0xffffff);
+    expect(wallColor(0x204060, 0x204060, 0.5)).toBe(0x204060);
+  });
+
+  it("the concrete texture repeats seamlessly with darker joints on its edges", () => {
+    const tex = makeConcreteTexture(new ResourceTracker(), 7, 64);
+    const data = tex.image.data as Uint8Array;
+    const at = (x: number, y: number): number => data[(y * 64 + x) * 4] ?? 0;
+    expect(at(0, 30)).toBeLessThan(at(30, 30)); // joint darker than the slab
+    expect(at(30, 30)).toBeGreaterThan(180);
+  });
+});
+
+describe("buildFactoryHall", () => {
+  it("encloses the line: the hall floor reaches past the footprint by the configured margins", () => {
+    const { hall } = build();
+    expect(hall.extent).toEqual({ minX: -16, maxX: 16, minZ: -10.5, maxZ: 7.5 });
+    const floor = hall.root.getObjectByName("factory-floor") as Mesh;
+    expect(floor.scale.x).toBe(32);
+    expect(floor.scale.y).toBe(18);
+    expect(floor.receiveShadow).toBe(true);
+  });
+
+  it("is decoration only: nothing pickable, nothing casts a shadow, no labels", () => {
+    const { hall } = build();
+    const all = meshes(hall.root);
+    expect(all.length).toBeGreaterThan(10);
+    for (const m of all) {
+      expect(m.userData.noPick, m.name).toBe(true);
+      expect(m.castShadow, m.name).toBe(false);
+    }
+    // no sprite or text anywhere: only meshes and groups
+    hall.root.traverse((o) => {
+      expect(["Group", "Mesh"]).toContain(o.type);
+    });
+  });
+
+  it("puts every prop outside the marked line area (they never stand in the line)", () => {
+    const { hall } = build();
+    const inset = FACTORY.markingInset;
+    for (const name of ["factory-pallets", "factory-crates", "factory-rack-uprights", "factory-cabinets"]) {
+      for (const [x, , z] of instancesOf(hall.props, name)) {
+        const inside = (x ?? 0) > BOUNDS.minX - inset && (x ?? 0) < BOUNDS.maxX + inset && (z ?? 0) > BOUNDS.minZ - inset && (z ?? 0) < BOUNDS.maxZ + inset;
+        expect(inside, `${name} at ${String(x)}, ${String(z)}`).toBe(false);
+      }
+    }
+  });
+
+  it("is deterministic: the same seed builds the same props", () => {
+    const a = build().hall;
+    const b = build().hall;
+    expect(instancesOf(a.props, "factory-crates")).toEqual(instancesOf(b.props, "factory-crates"));
+    expect(instancesOf(a.props, "factory-crates").length).toBeGreaterThan(10);
+    const c = build({ ...FACTORY, seed: 8 }).hall;
+    expect(instancesOf(c.props, "factory-crates")).not.toEqual(instancesOf(a.props, "factory-crates"));
+  });
+
+  it("starts with the props shown or hidden as configured", () => {
+    expect(build().hall.props.visible).toBe(true);
+    expect(build({ ...FACTORY, props: false }).hall.props.visible).toBe(false);
+  });
+
+  it("keeps the draw calls low: repeated parts are instanced", () => {
+    const { hall } = build();
+    const drawCalls = meshes(hall.root).length;
+    const instances = meshes(hall.root)
+      .filter((m): m is InstancedMesh => m instanceof InstancedMesh)
+      .reduce((n, m) => n + m.count, 0);
+    expect(drawCalls).toBeLessThan(40);
+    expect(instances).toBeGreaterThan(drawCalls * 3);
+  });
+});
+
+describe("engine with config.scene.factory", () => {
+  it("builds the hall instead of the plain floor and grid; picking is unchanged", () => {
+    const t = createTestEngine({ autoStart: false, config: withFactory() });
+    const { engine } = t;
+    engine.loadLayout(LINE);
+    engine.tick((t.clock.now = 0));
+    expect(engine.scene.getObjectByName("factory-hall")).toBeDefined();
+    let grids = 0;
+    engine.scene.traverse((o) => {
+      if (o instanceof GridHelper) grids++;
+    });
+    expect(grids).toBe(0);
+    // every machine is still picked at its screen position, and the hall itself is never picked
+    for (const id of ["CNV-01", "CNC-01", "INSP-01", "CNV-02"]) {
+      const p = engine.screenPosition(id);
+      if (p === null) throw new Error(id);
+      expect(engine.pickAt(p.x, p.y), id).toEqual({ kind: "machine", id });
+    }
+    expect(engine.pickAt(2, 2)).toBeNull(); // the corner shows hall (wall or floor), never a target
+    engine.dispose();
+  });
+
+  it("setDecor hides and shows the props; the choice survives a theme change (layout rebuild)", () => {
+    const { engine } = createTestEngine({ autoStart: false, config: withFactory() });
+    engine.loadLayout(LINE);
+    const props = (): Object3D | undefined => engine.scene.getObjectByName("factory-props");
+    expect(props()?.visible).toBe(true);
+    engine.setDecor(false);
+    expect(engine.decor).toBe(false);
+    expect(props()?.visible).toBe(false);
+    engine.setTheme({ floor: 0x2a2d35, background: 0x151a2c });
+    expect(props()?.visible).toBe(false);
+    engine.setDecor(true);
+    expect(props()?.visible).toBe(true);
+    engine.dispose();
+  });
+
+  it("starts from config props: false, and setDecor without a hall is harmless", () => {
+    const off = createTestEngine({ autoStart: false, config: withFactory({ ...FACTORY, props: false }) });
+    off.engine.loadLayout(LINE);
+    expect(off.engine.decor).toBe(false);
+    expect(off.engine.scene.getObjectByName("factory-props")?.visible).toBe(false);
+    off.engine.dispose();
+    const plain = createTestEngine({ autoStart: false });
+    plain.engine.loadLayout(LINE);
+    expect(() => {
+      plain.engine.setDecor(false);
+    }).not.toThrow();
+    plain.engine.dispose();
+  });
+
+  it("frees the hall with the layout and on dispose", () => {
+    const { engine } = createTestEngine({ autoStart: false, config: withFactory() });
+    engine.loadLayout(LINE);
+    const one = engine.resourceCounts();
+    engine.loadLayout(LINE);
+    engine.loadLayout(LINE);
+    expect(engine.resourceCounts()).toEqual(one);
+    engine.dispose();
+    const after = engine.resourceCounts();
+    expect([after.geometries, after.materials, after.textures, after.other]).toEqual([0, 0, 0, 0]);
+  });
+});
