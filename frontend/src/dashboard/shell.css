@@ -4,40 +4,27 @@
   min-height: 100vh;
 }
 
+/* a soft gradient with a few large blurred glows (blush pink, soft blue): plain enough to stay
+   calm, varied enough that the frosted glass of the frame and cards still reads as glass */
 .app-bg {
   position: fixed;
   inset: 0;
   z-index: 0;
   overflow: hidden;
+  background: linear-gradient(135deg, var(--page-from) 0%, var(--page-to) 100%);
+  transition: background var(--dur-slow) var(--ease);
 }
 
-.app-bg-layer {
-  position: absolute;
-  inset: 0;
-  transition: opacity var(--dur-slow) var(--ease);
-}
-
-.app-bg-layer svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.app-bg-dark,
-:root[data-theme="dark"] .app-bg-light {
-  opacity: 0;
-}
-
-/* soft indigo / violet light the frosted glass picks up */
 .app-bg::after {
   content: "";
   position: absolute;
-  inset: -10%;
+  inset: -15%;
   pointer-events: none;
   background:
-    radial-gradient(38% 42% at 18% 22%, var(--glow-1), transparent 70%),
-    radial-gradient(34% 40% at 82% 30%, var(--glow-2), transparent 70%),
-    radial-gradient(40% 38% at 55% 88%, var(--glow-3), transparent 72%);
+    radial-gradient(42% 46% at 14% 18%, var(--glow-1), transparent 70%),
+    radial-gradient(40% 48% at 86% 26%, var(--glow-2), transparent 70%),
+    radial-gradient(46% 42% at 58% 92%, var(--glow-3), transparent 72%);
+  filter: blur(40px);
   animation: glow-drift 28s ease-in-out infinite alternate;
   transition: opacity var(--dur-slow) var(--ease);
 }
@@ -51,18 +38,13 @@
   }
 }
 
-:root[data-theme="dark"] .app-bg-dark {
-  opacity: 1;
-}
-
-/* the dotted material-flow lines drift slowly */
+/* the dotted material-flow lines (overview twin preview) drift slowly */
 @keyframes flow {
   to {
     stroke-dashoffset: -40;
   }
 }
 
-.app-bg .flow,
 .flow-line {
   animation: flow 3.2s linear infinite;
 }
@@ -71,16 +53,16 @@
 .frame {
   position: relative;
   z-index: 1;
-  /* equal space above and below: the frame fills the viewport height evenly */
-  margin: clamp(12px, 4vh, 48px) clamp(12px, 3.6vw, 60px);
-  height: calc(100vh - 2 * clamp(12px, 4vh, 48px));
+  /* full screen: the glass fills the whole viewport, edge to edge */
+  margin: 0;
+  height: 100vh;
   min-height: 640px;
   display: flex;
   flex-direction: column;
   padding: 14px;
-  border-radius: var(--r-frame);
+  border-radius: 0;
   background: linear-gradient(160deg, var(--g-tint) 0%, transparent 45%), var(--g-frame);
-  border: 1px solid var(--g-edge);
+  border: 0;
   backdrop-filter: var(--blur-frame);
   -webkit-backdrop-filter: var(--blur-frame);
   box-shadow: var(--shadow-frame);
@@ -1522,7 +1504,7 @@ table.audit {
 @media (max-width: 900px) {
   .frame {
     height: auto;
-    min-height: calc(100vh - 2 * clamp(12px, 4vh, 48px));
+    min-height: 100vh;
   }
 
   .top {
@@ -1565,7 +1547,6 @@ table.audit {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-bg .flow,
   .flow-line,
   .pulse {
     animation: none;
