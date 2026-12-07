@@ -63,7 +63,8 @@ export function AboutPredictions() {
   const alpha = info?.supervised?.alpha;
   const coverage = alpha === null || alpha === undefined ? "90 %" : `${String(Math.round((1 - alpha) * 100))} %`;
   return (
-    <details className="about small" data-testid="prediction-about">
+    // open by default: these honesty notes are shown, not hidden (the reader may still fold them)
+    <details className="about small" open data-testid="prediction-about">
       <summary>About these predictions</summary>
       <ul>
         <li>

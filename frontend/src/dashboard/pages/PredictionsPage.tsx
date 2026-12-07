@@ -29,11 +29,11 @@ export function PredictionsPage({ tab }: { tab: "predictions" | "alerts" }) {
       />
       <div className="grid grid-single">
         {tab === "predictions" ? (
-          <GlassCard title="Predictions" subtitle="per machine · +10 s and +30 s · calibrated, with conformal sets" className="span-all">
+          <GlassCard title="Predictions" info="Per machine, at +10 s and +30 s: calibrated probabilities and conformal sets." className="span-all">
             <PredictionPanel />
           </GlassCard>
         ) : (
-          <GlassCard title="Alerts" subtitle="ISA-18.2 · active unacknowledged, active acknowledged, cleared unacknowledged" className="span-all">
+          <GlassCard title="Alerts" info="Ordered as in ISA-18.2: active unacknowledged, then active acknowledged, then cleared but not yet acknowledged." className="span-all">
             <AlertsPanel />
           </GlassCard>
         )}

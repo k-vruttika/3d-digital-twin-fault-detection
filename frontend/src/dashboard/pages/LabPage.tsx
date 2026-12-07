@@ -26,11 +26,11 @@ export function LabPage({ tab }: { tab: "whatif" | "faults" }) {
       />
       <div className="grid grid-single">
         {tab === "whatif" ? (
-          <GlassCard title="What-if" subtitle="simulation only · fork the simulation, change one setting, compare" className="span-all">
+          <GlassCard title="What-if" subtitle="simulation only" info="Forks the simulation, changes one setting and compares the projected outcome with the current one." className="span-all">
             <WhatIfPanel />
           </GlassCard>
         ) : (
-          <GlassCard title="Fault injection" subtitle="simulation only · inject a fault into the simulator" className="span-all">
+          <GlassCard title="Fault injection" subtitle="simulation only" info="Injects a fault into the simulator behind the active source, to show how the twin and the predictions react." className="span-all">
             {scenario ? (
               <ScenarioPanel />
             ) : (

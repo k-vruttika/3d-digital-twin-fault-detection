@@ -115,7 +115,7 @@ export function MachineDetailPage({ view }: { view: "live" | "history" }) {
             <CommandPanel />
           </GlassCard>
         </div>
-        <GlassCard title="Sensor charts" subtitle={view === "live" ? `${id} · live` : `${id} · stored history`} className="detail-charts">
+        <GlassCard title="Sensor charts" info={view === "live" ? `Live readings of ${id}.` : `Stored history of ${id}.`} className="detail-charts">
           <SubPills
             id="machine-charts"
             label="Charts"
