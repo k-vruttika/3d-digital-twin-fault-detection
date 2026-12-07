@@ -218,7 +218,7 @@ The backend URL comes from `VITE_LINETWIN_API_URL` (default `http://127.0.0.1:80
 
 ### Layout (v2 "Blush glass", [ADR 0032](adr/0032-dashboard-routes-glass-ui.md), rules in [DESIGN.md](../DESIGN.md))
 
-One frosted-glass frame sits over a full-screen factory illustration.
+One full-screen frosted-glass frame sits over a soft gradient with large blurred blush and blue glows.
 
 - **Top row:**
   - the title tab, with the status button for connection, API key and role, and the 3D label mode;
@@ -245,7 +245,7 @@ Every page is a real URL (`react-router-dom`):
 
 - **Loading:** Overview is in the main bundle; the other pages load on first visit (`pages/lazyPages.ts`).
 - **Widths:** the frame fills the viewport height evenly; the Overview grid has three columns, two below 1280 px and one below 900 px.
-- **Themes:** CSS tokens on `:root[data-theme]` (`tokens.css`), kept in localStorage. The 3D scene follows the theme (`engine.setTheme`), and the two background scenes cross-fade.
+- **Themes:** CSS tokens on `:root[data-theme]` (`tokens.css`), kept in localStorage. The 3D scene follows the theme (`engine.setTheme`), and the background gradient and glows cross-fade.
 - **Contrast:** `scripts/check-contrast.mjs` (part of `npm test`) checks the glass against WCAG AA.
 - **Motion:** `motion`, 150–350 ms ease-out (sliding pill highlights, page and card entry, KPI numbers). It never delays data and respects `prefers-reduced-motion`.
 - **Keyboard:**

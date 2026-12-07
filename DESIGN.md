@@ -11,7 +11,7 @@ The HTML files are references only; the real thing is built in React.
 
 ## 1. Look
 
-The full-screen background is an isometric factory with dotted flow lines. In front of it sits one large frosted-glass frame, and the cards inside are frosted glass too.
+The background is a soft gradient with a few large blurred glows (blush pink #FFB3C7 and a soft blue). One frosted-glass frame fills the whole screen in front of it, and the cards inside are frosted glass too; the glows keep the glass visibly frosted.
 - **Light theme:** off-white glass with a cool lavender tint over a warm greige page.
 - **Dark theme:** indigo-tinted charcoal glass over a near-black page with amber flow lines.
 - **Glass hue:** soft indigo, violet and sky glows drift slowly behind the frame (`.app-bg::after`), and every glass surface carries a faint blue-violet tint gradient with a bright top edge, so the frosted glass picks up cool colour in both themes.
@@ -139,7 +139,7 @@ Overview is in the main bundle. Every other page loads on first visit (`pages/la
 
 - **Pills:** the active top pill and sub-pill slide and resize to the new tab. Hovering lifts and brightens slightly.
 - **Pages:** a cross-fade on a page change. The leaving and the arriving page share one grid cell (`.routes`), so the old page fades out (200 ms) while the new one fades and slides up (320 ms); there is no blank frame and nothing jumps. Switching a sub-pill within a page does not fade the page. Cards follow with a short stagger. The lazy pages are preloaded 1.5 s after start, so a first visit shows no "Loading…". Nothing waits for an exit animation, so data is never held back.
-- **Theme switch:** background, colour and border cross-fade; the two background scenes cross-fade.
+- **Theme switch:** background, colour and border cross-fade, the background gradient and glows included.
 - **Live values:** KPI numbers glide to new values. Their accessible label and `data-value` carry the new value at once, and a missing value shows "–" immediately.
 - **Cards:** a soft hover lift with a stronger edge.
 - **Flow lines:** the dotted lines in the background and the twin preview drift slowly.
