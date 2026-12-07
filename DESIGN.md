@@ -104,25 +104,25 @@ Fallbacks only apply until a file loads (`font-display: swap`).
 
 ## 5. Layout and pages (`react-router-dom`, real URLs)
 
-- **Top row:** a title tab ("LineTwin" and "3D DIGITAL TWIN · LINE 1"), then pill tabs with icons.
+- **Top row:** a title tab ("LineTwin" and "3D DIGITAL TWIN · LINE 1"), then pill tabs with a text label on every pill.
   - **Pills:** Overview, Live Twin, Machines, AI Predictions, Simulation Lab, Replay, Research, and More (System, About).
   - **Active pill:** highlighted, slightly wider, and the highlight slides to the new tab (motion `layoutId`).
   - **Theme:** a Light/Dark toggle with the same sliding highlight.
-  - **Narrow windows:** the nav stays on one row. It reacts to the width the top row actually has (a container query on `.top`, not the window): below 1840 px the pills get tighter; below 1680 px inactive pills show only their icon, with the name on hover and for screen readers.
+  - **Narrow windows:** the nav stays on one row. It reacts to the width the top row actually has (a container query on `.top`, not the window): below 1840 px the pills get tighter; below 1680 px the pills drop their icons and the theme toggle shows icons only, but every pill keeps its text label; below 1240 px the title tab drops its small second line.
   - **Status button:** the round cube button left of the title opens connection, API key and role, and the 3D label mode. It stays open while the backend needs a key.
 - **Second row:** sub-pills per page. Sub-pages are URLs.
 - **System banners** (connection, model drift, replay) appear inside the frame, above the page.
 
 | URL | Page |
 |---|---|
-| `/` | Overview (the mockup): focus machine, line status and vitals, sub-pills (All machines, one per machine, Buffers `?show=buffers`, Data sources `?show=sources`), live twin preview, vibration, AI prediction, alerts, "About these predictions", timeline |
+| `/` | Overview: focus machine, line status and vitals, sub-pills (All machines, one per machine), live twin preview, AI prediction (with a visible "About these predictions" line), alerts, timeline |
 | `/twin` | Live Twin: the Three.js twin full size in glass, labels, Replay, machine strip |
 | `/machines`, `/machines/:id`, `/machines/:id/history` | Machine cards; machine page with details, commands, live charts or history |
 | `/predictions`, `/predictions/alerts` | AI Predictions: Predictions, Alerts |
 | `/lab`, `/lab/fault-injection` | Simulation Lab: What-if, Fault injection (says why when the source cannot inject) |
 | `/replay` | Replay: stored history, replay controls, timeline |
 | `/research`, `/research/:name` | The generated reports in `experiments/results/` (text, tables and plots exactly as written; no new numbers) |
-| `/system`, `/system/drift`, `/system/audit` | System: Data & Integration, Drift, Command audit |
+| `/system`, `/system/drift`, `/system/audit` | System: Data & Integration (with Buffers), Drift, Command audit |
 | `/about` | About |
 
 Overview is in the main bundle. Every other page loads on first visit (`pages/lazyPages.ts`).
@@ -149,9 +149,8 @@ Overview is in the main bundle. Every other page loads on first visit (`pages/la
 
 ## 8. Charts
 
-- **Missing values are gaps, never zeros.** `spanGaps: false`; the Overview area chart breaks at nulls and hatches the gap; NO DATA bands appear on sensor charts.
+- **Missing values are gaps, never zeros.** `spanGaps: false`; NO DATA bands appear on sensor charts.
 - **No threshold lines,** because the backend provides no alarm limits (`docs/frontend.md`).
-- **Overview vibration:** the focus machine's last 15 minutes, measured values only (there is no forecast). The pink area is the data; the vertical line is the newest alert in the window; the footer shows the latest value and the change over the window.
 - **Sensor charts:** read their colours from the tokens at runtime (`charts/chartTheme.ts`), with alert markers and NO DATA bands (`charts/annotations.ts`).
 
 ## 9. 3D
@@ -165,7 +164,7 @@ Overview is in the main bundle. Every other page loads on first visit (`pages/la
 
 | Element | Where |
 |---|---|
-| "About these predictions" | Overview card (short version and link); full notes on AI Predictions and About |
+| "About these predictions" | Overview: a visible line under the AI prediction (short version and link); full notes on AI Predictions (open by default) and About |
 | "Most likely WARNING · cannot rule out FAULT" | Overview AI prediction card; Predictions table; machine page |
 | Purple "Unusual behaviour · cause unknown" | Overview alerts and prediction card; alert badges and row marker; timeline; chart markers; 3D whole-machine outline |
 | Reliability / DEGRADED badges | Overview prediction card; Predictions table; machine page; System → Drift |

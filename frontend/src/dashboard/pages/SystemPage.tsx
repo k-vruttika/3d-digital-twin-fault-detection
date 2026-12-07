@@ -2,6 +2,7 @@
  * System (under More): sub-pills Data & Integration (active source, ingestion counters, data quality,
  * source switching), Drift (model drift notices and per-machine reliability) and Command audit.
  */
+import { BuffersCard } from "../components/BuffersCard.tsx";
 import { CommandAudit } from "../components/CommandAudit.tsx";
 import { SourcesPanel } from "../components/SourcesPanel.tsx";
 import { useModel } from "../context.ts";
@@ -87,17 +88,18 @@ export function SystemPage({ tab }: { tab: "data" | "drift" | "audit" }) {
       />
       <div className="grid grid-single">
         {tab === "data" && (
-          <GlassCard title="Data & Integration" subtitle="sources, ingestion, data quality" className="span-all">
+          <GlassCard title="Data & Integration" info="The active data source, ingestion counters and data quality." className="span-all">
             <SourcesPanel />
           </GlassCard>
         )}
+        {tab === "data" && <BuffersCard />}
         {tab === "drift" && (
-          <GlassCard title="Drift" subtitle="operating conditions against the training data" className="span-all">
+          <GlassCard title="Drift" info="Operating conditions (speed, load) compared with the training data." className="span-all">
             <DriftView />
           </GlassCard>
         )}
         {tab === "audit" && (
-          <GlassCard title="Command audit" subtitle="every command on the line, newest first" className="span-all">
+          <GlassCard title="Command audit" info="Every command sent on the line, newest first." className="span-all">
             <CommandAudit />
           </GlassCard>
         )}

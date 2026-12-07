@@ -26,7 +26,13 @@ export function AlertsCard() {
   const ordered = GROUP_ORDER.flatMap((g) => groups[g]);
   const active = groups.activeUnacked.length + groups.activeAcked.length;
   return (
-    <GlassCard title="Alerts" subtitle={`ISA-18.2 · ${String(active)} active`} action={{ to: "/predictions/alerts", label: "All alerts", icon: <BellRing size={16} /> }} testId="alerts-card">
+    <GlassCard
+      title="Alerts"
+      subtitle={`${String(active)} active`}
+      info="Ordered as in ISA-18.2: active unacknowledged first, then active acknowledged, then cleared but not yet acknowledged."
+      action={{ to: "/predictions/alerts", label: "All alerts", icon: <BellRing size={16} /> }}
+      testId="alerts-card"
+    >
       {ordered.length === 0 ? (
         <p className="empty">No active alerts.</p>
       ) : (

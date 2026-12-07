@@ -109,7 +109,7 @@ export function TopNav() {
               const active = key === to;
               return (
                 <li key={to}>
-                  <NavLink to={to} end={to === "/"} className={active ? "pill active" : "pill"} aria-current={active ? "page" : undefined} title={label} data-testid={testId}>
+                  <NavLink to={to} end={to === "/"} className={active ? "pill active" : "pill"} aria-current={active ? "page" : undefined} data-testid={testId}>
                     {active && <motion.span layoutId="nav-active" className="pill-highlight" transition={SLIDE} />}
                     <Icon size={16} aria-hidden="true" />
                     <span className="pill-label">{label}</span>

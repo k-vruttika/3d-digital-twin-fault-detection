@@ -14,38 +14,15 @@ import { GlassCard } from "../ui/GlassCard.tsx";
 import { Page } from "./Page.tsx";
 
 export function LiveTwinPage() {
-  const model = useModel();
-  const { replay } = useServices();
-  const labelMode = useStore(model.labelMode);
-  const selection = useStore(model.selection);
   return (
     <Page testId="page-twin" className="page-fill">
       <GlassCard
         title="Live twin"
-        subtitle="3D view of the line · drag to orbit · click a machine to select it"
+        info="3D view of the line. Drag to orbit, scroll to zoom, click a machine to select it."
         className="twin-full"
         testId="twin-full-card"
+        tools={<TwinTools />}
       >
-        <div className="card-tools">
-          <button
-            type="button"
-            className="chip-button"
-            aria-pressed={labelMode === "all"}
-            onClick={() => {
-              model.setLabelMode(labelMode === "all" ? "auto" : "all");
-            }}
-            title="Show every 3D label (default: only machines and buffers that need attention)"
-            data-testid="label-toggle"
-          >
-            {labelMode === "all" ? "All labels" : "Key labels"}
-          </button>
-          <ReplayButton replay={replay} />
-          {selection !== null && (
-            <Link className="chip-button" to={`/machines/${selection}`} data-testid="twin-open-details">
-              {selection} details →
-            </Link>
-          )}
-        </div>
         <div className="twin-host">
           <TwinView />
         </div>
@@ -54,5 +31,35 @@ export function LiveTwinPage() {
         </div>
       </GlassCard>
     </Page>
+  );
+}
+
+/** The twin's few controls, in the card header: labels, replay, and the selected machine's details. */
+function TwinTools() {
+  const model = useModel();
+  const { replay } = useServices();
+  const labelMode = useStore(model.labelMode);
+  const selection = useStore(model.selection);
+  return (
+    <>
+      <button
+        type="button"
+        className="chip-button"
+        aria-pressed={labelMode === "all"}
+        onClick={() => {
+          model.setLabelMode(labelMode === "all" ? "auto" : "all");
+        }}
+        title="Show every 3D label (default: only machines and buffers that need attention)"
+        data-testid="label-toggle"
+      >
+        {labelMode === "all" ? "All labels" : "Key labels"}
+      </button>
+      <ReplayButton replay={replay} />
+      {selection !== null && (
+        <Link className="chip-button" to={`/machines/${selection}`} data-testid="twin-open-details">
+          {selection} details →
+        </Link>
+      )}
+    </>
   );
 }
