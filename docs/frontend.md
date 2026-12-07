@@ -87,7 +87,7 @@ Adding a machine to the YAML adds it to the scene after a backend restart. The W
 
 All geometry is procedural (`engine/geometry/`): unit geometries are shared and scaled per mesh, rollers and parts use `InstancedMesh`, and the belt is a `DataTexture` whose offset scrolls.
 
-**Factory hall** (optional, `config.scene.factory`, `engine/factory.ts`; the dashboard turns it on in `sceneConfig.ts`): instead of the plain floor and grid, a hall around the line's footprint: a concrete floor (a generated `DataTexture` repeated per slab, so the joints line up), a yellow safety line with hatched keep-clear zones, a walkway, one-sided walls facing in (orbiting outside never hides the line) with high windows, steel columns and roof beams, hanging lamps, and a switchable props group. It is decoration only: never pickable, no shadows cast, no labels, muted colours that cannot read as a machine state, and seeded (the same line always gets the same hall). Repeated parts are instanced, about 25 extra draw calls in all.
+**Factory hall** (optional, `config.scene.factory`, `engine/factory.ts`; the dashboard turns it on in `sceneConfig.ts`): instead of the plain floor and grid, a hall around the line's footprint: a concrete floor (a generated `DataTexture` repeated per slab, so the joints line up), a yellow safety line with hatched keep-clear zones, a walkway, one-sided walls facing in (orbiting outside never hides the line) with high windows, steel columns and roof beams, hanging lamps, and a switchable props group. The props group holds pallets, crates, a storage rack, cabinets, a forklift and bollards; **decorative extra lines** (`extraLines`): static grey copies of the real line's machine shapes standing behind it, faded towards the theme's floor colour, with no data, no labels, no motion and no state colour, so they cannot be mistaken for machines; and **line details** (`details`): a cable tray above the back of each row with a drop to a control pedestal (blank panel, no screen text) behind every machine, and a low guard fence. It is all decoration: never pickable, no shadows cast, no labels, muted colours that cannot read as a machine state, and seeded (the same line always gets the same hall). Repeated parts are instanced, about 35 extra draw calls in all. The Live Twin page's **Props on/off** chip (`engine.setDecor`, saved in `localStorage` as `linetwin.props`) hides the props, extra lines and details together, leaving the bare hall; measured on a laptop GPU (Chromium, D3D11, frame cap off) the twin page ran at about 620–940 fps with the props on and about 870–930 with them off, far above the 45 fps target.
 
 | Kind | Model | Config parts |
 |---|---|---|
@@ -158,7 +158,7 @@ engine.setPrediction(prediction);
 engine.highlightParts("CNC-01", [{ part: "spindle_bearing", intensity: 0.8 }]);   // [] clears
 engine.setMode("live" | "replay");
 engine.setLabelMode("auto" | "all");           // label declutter (see Labels)
-engine.setDecor(false);                        // factory props off (only with config.scene.factory)
+engine.setDecor(false);                        // factory props, extra lines and line details off (only with config.scene.factory)
 engine.setTheme({ background, replayBackground, floor, grid });
 engine.setConnected(false);                    // shows "link lost"
 const off = engine.on("select", ({ machineId }) => ...);   // also "hover": target, tooltip, x, y

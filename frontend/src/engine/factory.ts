@@ -1,10 +1,13 @@
 /**
  * The factory hall around the line (config.scene.factory, opt-in): a concrete floor with
  * expansion joints, yellow safety markings and a walkway, back and side walls with high windows,
- * steel columns and roof beams, hanging lamps, and a group of props (pallets with crates, a storage
- * rack, a cabinet, a forklift, bollards) that can be switched off.
+ * steel columns and roof beams, hanging lamps, and a switchable group of props: pallets with crates,
+ * a storage rack, cabinets, a forklift, bollards, grey decorative production lines behind the real
+ * one, and details on the real line (cable tray, control pedestals, guard fence).
  *
  * Everything here is decoration: no labels, no data, never pickable, and nothing casts a shadow.
+ * The decorative lines are static neutral-grey copies of the line's machine shapes: they never show
+ * a state colour, never move, and carry no text, so they cannot be mistaken for machines with data.
  * Repeated parts are instanced (one draw call per kind), the textures are generated (nothing is
  * loaded), and the walls are one-sided (they face into the hall), so orbiting outside the hall
  * never hides the line. The layout is seeded: the same line always gets the same hall.
@@ -27,7 +30,7 @@ import {
 
 import type { FactoryConfig } from "./config.ts";
 import type { GeometryCache } from "./geometry/shared.ts";
-import type { Bounds } from "./layout.ts";
+import type { Bounds, LineLayout, Placement } from "./layout.ts";
 import type { ResourceTracker } from "./resources.ts";
 
 /** What the hall is built from: the engine's unit geometries and the layout's resource tracker. */
@@ -39,7 +42,7 @@ export interface HallContext {
 export interface FactoryHall {
   /** Everything (floor, markings, walls, steel, lamps, props). */
   root: Group;
-  /** The switchable props (pallets, crates, rack, cabinet, forklift, bollards). */
+  /** The switchable props (pallets, crates, rack, cabinets, forklift, bollards, extra lines, line details). */
   props: Group;
   /** The hall's floor rectangle (x0..x1, z0..z1). */
   extent: Bounds;
@@ -73,6 +76,14 @@ export function seededRandom(seed: number): () => number {
 /** Wall colour: the floor colour mixed towards the background (0 = floor, 1 = background). */
 export function wallColor(floor: number, background: number, tone: number): number {
   return new Color(floor).lerp(new Color(background), Math.min(1, Math.max(0, tone))).getHex();
+}
+
+/** Mix two colours in sRGB (as they look on screen): 0 = a, 1 = b; t is clamped. */
+export function mixSrgb(a: number, b: number, t: number): number {
+  const k = Math.min(1, Math.max(0, t));
+  let out = 0;
+  for (const shift of [16, 8, 0]) out |= Math.round(((a >> shift) & 0xff) * (1 - k) + ((b >> shift) & 0xff) * k) << shift;
+  return out;
 }
 
 /**
@@ -170,11 +181,66 @@ function dashed(x0: number, z0: number, x1: number, z1: number, w: number, dash:
   return out;
 }
 
+/** World-space half extents of a placement's footprint (its rotation taken into account). */
+function halfExtents(p: Placement): { hx: number; hz: number } {
+  const c = Math.abs(Math.cos(p.rotationY));
+  const s = Math.abs(Math.sin(p.rotationY));
+  const { length: L, width: Wd } = p.footprint;
+  return { hx: (c * L + s * Wd) / 2, hz: (s * L + c * Wd) / 2 };
+}
+
+/**
+ * The simplified shape of one machine kind in its own frame (x along the flow, y up, centred on the
+ * footprint): `body` parts take the light grey, `base` parts the darker one. Shapes only: no belt,
+ * no spindle, no lamp, nothing that could show a state.
+ */
+function ghostShape(kind: string, length: number, width: number): { body: Place[]; base: Place[] } {
+  const L = length;
+  const W = width;
+  if (kind === "CONVEYOR") {
+    const h = 0.85;
+    const legs: Place[] = [];
+    for (const lx of [-L / 2 + 0.2, 0, L / 2 - 0.2]) for (const lz of [-W * 0.32, W * 0.32]) legs.push({ x: lx, y: h / 2, z: lz, sx: 0.08, sy: h, sz: 0.08 });
+    return { body: [{ x: 0, y: h, z: 0, sx: L, sy: 0.12, sz: W * 0.72 }], base: legs };
+  }
+  if (kind === "CNC")
+    return {
+      body: [{ x: 0, y: 0.5 + 0.8, z: 0, sx: L * 0.9, sy: 1.6, sz: W * 0.88 }],
+      base: [{ x: 0, y: 0.25, z: 0, sx: L, sy: 0.5, sz: W }],
+    };
+  if (kind === "INSPECTION")
+    return {
+      body: [
+        { x: 0, y: 0.35, z: 0, sx: L * 0.9, sy: 0.7, sz: W * 0.8 },
+        { x: 0, y: 2.1, z: 0, sx: 0.14, sy: 0.14, sz: W * 0.9 },
+      ],
+      base: [
+        { x: 0, y: 1.05, z: -W * 0.42, sx: 0.12, sy: 2.1, sz: 0.12 },
+        { x: 0, y: 1.05, z: W * 0.42, sx: 0.12, sy: 2.1, sz: 0.12 },
+      ],
+    };
+  return { body: [{ x: 0, y: 0.6, z: 0, sx: L * 0.9, sy: 1.2, sz: W * 0.9 }], base: [] };
+}
+
+/** A part from a placement's own frame into the world, moved back by `dz`. */
+function toWorld(p: Placement, part: Place, dz: number): Place {
+  const c = Math.cos(p.rotationY);
+  const s = Math.sin(p.rotationY);
+  return { ...part, x: p.x + part.x * c + part.z * s, z: p.z - part.x * s + part.z * c + dz, rotY: p.rotationY + (part.rotY ?? 0) };
+}
+
 /**
  * Build the hall around the line's footprint. `floor` and `background` are the theme colours (the
  * walls are mixed from them, so the hall follows the light / dark theme).
  */
-export function buildFactoryHall(ctx: HallContext, bounds: Bounds, cfg: FactoryConfig, theme: { floor: number; background: number }): FactoryHall {
+export function buildFactoryHall(
+  ctx: HallContext,
+  line: Pick<LineLayout, "bounds" | "machines">,
+  cfg: FactoryConfig,
+  theme: { floor: number; background: number },
+): FactoryHall {
+  const { bounds } = line;
+  const placements = [...line.machines.values()];
   const root = new Group();
   root.name = "factory-hall";
   root.userData.noPick = true;
@@ -187,7 +253,10 @@ export function buildFactoryHall(ctx: HallContext, bounds: Bounds, cfg: FactoryC
 
   const x0 = bounds.minX - cfg.margin.side;
   const x1 = bounds.maxX + cfg.margin.side;
-  const z0 = bounds.minZ - cfg.margin.back;
+  // the decorative lines stand behind the real one, each moved back by the line's depth plus the gap
+  const lineShift = bounds.maxZ - bounds.minZ + cfg.extraLines.gap;
+  const extraCount = Math.max(0, Math.floor(cfg.extraLines.count));
+  const z0 = bounds.minZ - extraCount * lineShift - cfg.margin.back;
   const z1 = bounds.maxZ + cfg.margin.front;
   const W = x1 - x0;
   const D = z1 - z0;
@@ -290,6 +359,7 @@ export function buildFactoryHall(ctx: HallContext, bounds: Bounds, cfg: FactoryC
   const glows: Place[] = [];
   const cables: Place[] = [];
   const lampRows = [bounds.minZ - 0.5, bounds.maxZ + 0.5];
+  for (let k = 1; k <= extraCount; k++) lampRows.push((bounds.minZ + bounds.maxZ) / 2 - k * lineShift);
   const lampCols = Math.max(2, Math.round((bounds.maxX - bounds.minX) / cfg.lamps.spacing) + 1);
   for (const z of lampRows)
     for (let k = 0; k < lampCols; k++) {
@@ -393,6 +463,83 @@ export function buildFactoryHall(ctx: HallContext, bounds: Bounds, cfg: FactoryC
   fork.position.set(x1 - 2.6, 0, z1 - 1.8);
   fork.rotation.y = 0.6;
   props.add(fork);
+
+  // ---------------------------------------------------------------- decorative extra lines (switchable)
+  const ghostBody: Place[] = [];
+  const ghostBase: Place[] = [];
+  const ghostOutline: Place[] = [];
+  for (let k = 1; k <= extraCount; k++) {
+    const dz = -k * lineShift;
+    for (const p of placements) {
+      const shape = ghostShape(p.kind, p.footprint.length, p.footprint.width);
+      for (const part of shape.body) ghostBody.push(toWorld(p, part, dz));
+      for (const part of shape.base) ghostBase.push(toWorld(p, part, dz));
+    }
+    // a plain walkway-coloured outline on the floor (no hatching: only the real line has a keep-clear zone)
+    const oz0 = rz0 + dz;
+    const oz1 = rz1 + dz;
+    ghostOutline.push(strip(rx0, oz0, rx1, oz0, lw), strip(rx0, oz1, rx1, oz1, lw), strip(rx0, oz0, rx0, oz1, lw), strip(rx1, oz0, rx1, oz1, lw));
+  }
+  if (extraCount > 0) {
+    const fade = (color: number): number => mixSrgb(color, theme.floor, cfg.extraLines.fade);
+    const lines = new Group();
+    lines.name = "factory-extra-lines";
+    lines.add(
+      instanced(ctx, box, material(ctx, fade(c.ghost), { roughness: 0.9 }), ghostBody, "factory-extra-body"),
+      instanced(ctx, box, material(ctx, fade(c.ghostDark), { roughness: 0.9 }), ghostBase, "factory-extra-base"),
+      instanced(ctx, plane, material(ctx, fade(c.walkway), { roughness: 0.6 }), ghostOutline, "factory-extra-outline"),
+    );
+    props.add(lines);
+  }
+
+  // ---------------------------------------------------------------- details on the real line (switchable)
+  const d = cfg.details;
+  const pedestals: Place[] = [];
+  const panels: Place[] = [];
+  const tray: Place[] = [];
+  const drops: Place[] = [];
+  const posts: Place[] = [];
+  const rails: Place[] = [];
+  const rows = new Map<number, Placement[]>();
+  for (const p of placements) rows.set(p.row, [...(rows.get(p.row) ?? []), p]);
+  for (const row of rows.values()) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    for (const p of row) {
+      const { hx, hz } = halfExtents(p);
+      minX = Math.min(minX, p.x - hx);
+      maxX = Math.max(maxX, p.x + hx);
+      minZ = Math.min(minZ, p.z - hz);
+    }
+    // one pedestal behind every machine, all in a straight row; the tray runs above them
+    const pz = minZ - d.pedestalGap;
+    for (const p of row) {
+      pedestals.push({ x: p.x, y: 0.6, z: pz, sx: 0.36, sy: 1.2, sz: 0.3 });
+      panels.push({ x: p.x, y: 0.95, z: pz + 0.152, sx: 0.28, sy: 0.32, sz: 1 }); // blank front panel
+      drops.push({ x: p.x, y: (1.2 + d.trayHeight) / 2, z: pz - 0.1, sx: 0.05, sy: d.trayHeight - 1.2, sz: 0.05 });
+    }
+    tray.push({ x: (minX + maxX) / 2, y: d.trayHeight, z: pz - 0.1, sx: maxX - minX + 1, sy: 0.08, sz: 0.4 });
+    const hangers = Math.max(1, Math.round((maxX - minX) / cfg.lamps.spacing));
+    for (let i = 0; i <= hangers; i++)
+      drops.push({ x: minX + ((maxX - minX) * i) / hangers, y: (d.trayHeight + H - 0.4) / 2, z: pz - 0.1, sx: 0.03, sy: H - 0.4 - d.trayHeight, sz: 0.03 }); // hangers
+    // a low guard fence behind the pedestals: posts and two rails
+    const fz = pz - d.fenceGap;
+    const fx0 = minX - 0.5;
+    const fx1 = maxX + 0.5;
+    const n = Math.max(1, Math.round((fx1 - fx0) / d.postSpacing));
+    for (let i = 0; i <= n; i++) posts.push({ x: fx0 + ((fx1 - fx0) * i) / n, y: d.fenceHeight / 2, z: fz, sx: 0.06, sy: d.fenceHeight, sz: 0.06 });
+    for (const h of [d.fenceHeight * 0.5, d.fenceHeight]) rails.push({ x: (fx0 + fx1) / 2, y: h, z: fz, sx: fx1 - fx0, sy: 0.05, sz: 0.04 });
+  }
+  const detailGroup = new Group();
+  detailGroup.name = "factory-line-details";
+  detailGroup.add(
+    instanced(ctx, box, material(ctx, c.pedestal, { roughness: 0.6, metalness: 0.3 }), pedestals, "factory-pedestals"),
+    instanced(ctx, plane, material(ctx, c.panel, { roughness: 0.4 }), panels, "factory-pedestal-panels"),
+    instanced(ctx, box, steel, [...tray, ...drops, ...posts], "factory-tray-and-posts"),
+    instanced(ctx, box, material(ctx, c.safety, { roughness: 0.5 }), rails, "factory-fence-rails"),
+  );
+  props.add(detailGroup);
 
   root.add(props);
   return { root, props, extent: { minX: x0, maxX: x1, minZ: z0, maxZ: z1 } };

@@ -789,7 +789,7 @@ export class TwinEngine {
     const factory = this.cfg.scene?.factory;
     if (factory !== undefined) {
       // config.scene.factory: a hall (concrete floor, markings, walls, steel, lamps, props) instead of floor + grid
-      this.hall = buildFactoryHall({ cache: this.cache, tracker: ctx.tracker }, layout.bounds, factory, this.theme);
+      this.hall = buildFactoryHall({ cache: this.cache, tracker: ctx.tracker }, layout, factory, this.theme);
       this.hall.props.visible = this.decorOn;
       this.world.add(this.hall.root);
       return;
