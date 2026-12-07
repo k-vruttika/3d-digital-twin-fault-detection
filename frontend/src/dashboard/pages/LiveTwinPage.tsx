@@ -9,6 +9,7 @@ import { MachineList } from "../components/MachineList.tsx";
 import { ReplayButton } from "../components/ReplayBar.tsx";
 import { TwinView } from "../components/TwinView.tsx";
 import { useModel, useServices } from "../context.ts";
+import { setDecor, useDecor } from "../decor.ts";
 import { useStore } from "../state/store.ts";
 import { GlassCard } from "../ui/GlassCard.tsx";
 import { Page } from "./Page.tsx";
@@ -40,6 +41,7 @@ function TwinTools() {
   const { replay } = useServices();
   const labelMode = useStore(model.labelMode);
   const selection = useStore(model.selection);
+  const decor = useDecor();
   return (
     <>
       <button
@@ -53,6 +55,18 @@ function TwinTools() {
         data-testid="label-toggle"
       >
         {labelMode === "all" ? "All labels" : "Key labels"}
+      </button>
+      <button
+        type="button"
+        className="chip-button"
+        aria-pressed={decor}
+        onClick={() => {
+          setDecor(!decor);
+        }}
+        title="Factory props (pallets, rack, forklift): decoration only. Turn them off if the 3D view runs slowly."
+        data-testid="props-toggle"
+      >
+        {decor ? "Props on" : "Props off"}
       </button>
       <ReplayButton replay={replay} />
       {selection !== null && (

@@ -43,7 +43,39 @@ export const SCENE_REALISM: SceneConfig = {
   },
   softShadows: { radius: 4, mapSize: 2048, intensity: 0.7 },
   environment: { intensity: 0.35 },
-  fog: { near: 1.3, far: 3.2 },
+  // farther than without the hall, so the back wall reads as a wall and only fades a little
+  fog: { near: 1.6, far: 4.4 },
+  factory: {
+    margin: { side: 6, back: 9, front: 6 },
+    wallHeight: 7,
+    dadoHeight: 1.4,
+    wallTone: 0.55,
+    slab: 6,
+    bayWidth: 6,
+    columnSize: 0.35,
+    windows: { bottom: 4.2, height: 1.6, glow: 0.55 },
+    lamps: { spacing: 4, drop: 1.6, glow: 1.4 },
+    markingInset: 1.1,
+    lineWidth: 0.1,
+    walkway: { offset: 1.6, width: 1.6 },
+    props: true,
+    seed: 7,
+    // muted on purpose: no prop may read as a machine state (warning amber, fault red, running
+    // green, maintenance blue, unusual purple), and crates differ from the line's moving items
+    colors: {
+      safety: 0xd9b84a,
+      walkway: 0xe8e6df,
+      steel: 0x4a525c,
+      window: 0xcfe3ff,
+      lamp: 0xfff1d6,
+      wood: 0x8a6a45,
+      crate: 0x9a8064,
+      rack: 0x5a6676,
+      rackShelf: 0x7d6a58,
+      cabinet: 0x8a939c,
+      forklift: 0x7c8088,
+    },
+  },
 };
 
 /** The engine defaults with the dashboard's palette, a calmer fault blink, a flatter lens and the realism above. */
