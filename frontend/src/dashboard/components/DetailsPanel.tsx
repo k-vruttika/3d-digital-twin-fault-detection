@@ -9,6 +9,7 @@ import { useModel } from "../context.ts";
 import { displayUnit, formatAge, formatDateTime, formatPct, formatValue, stateTone } from "../format.ts";
 import { groupOf } from "../state/alerts.ts";
 import { rootCauseOf } from "../state/model.ts";
+import { lineOf } from "../state/lines.ts";
 import { useStore } from "../state/store.ts";
 import { AlertKindBadge } from "./AlertsPanel.tsx";
 import { AlertTimesText } from "./AlertTimesText.tsx";
@@ -49,6 +50,7 @@ export function DetailsPanel() {
     );
   }
   const cfg = line.machines.find((m) => m.id === id);
+  const plantLine = lineOf(line, id); // a plant of several lines: which line (ADR 0033)
   const m = machines[id];
   const state = m?.state ?? null;
   const reading = m?.reading ?? null;
@@ -69,6 +71,11 @@ export function DetailsPanel() {
       <header className="identity">
         <h2>{id}</h2>
         <span className="muted">{cfg?.name ?? ""}</span>
+        {plantLine !== null && (
+          <span className="line-chip" data-testid="details-line">
+            {plantLine.name}
+          </span>
+        )}
       </header>
       <div className="state-block" data-tone={stateTone(state)}>
         <span key={state ?? "none"} className="state-word" data-testid="details-state-label">

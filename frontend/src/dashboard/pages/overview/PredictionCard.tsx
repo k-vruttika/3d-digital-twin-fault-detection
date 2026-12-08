@@ -9,6 +9,7 @@ import { Link } from "react-router-dom";
 
 import { useModel } from "../../context.ts";
 import { confidenceText, gateView, inferenceOffText, predictionAt, topClass, ttfText } from "../../state/predictions.ts";
+import { trainedOnText } from "../../state/lines.ts";
 import { useStore } from "../../state/store.ts";
 import { GlassCard } from "../../ui/GlassCard.tsx";
 import { Tag } from "../../ui/Tag.tsx";
@@ -21,11 +22,14 @@ export function PredictionCard({ focus }: { focus: string }) {
   const inference = useStore(model.inference);
   const mode = useStore(model.modeStore);
   const asOf = useStore(model.asOf);
+  const line = useStore(model.line);
   const info = inference?.inference ?? null;
   const primary = model.primaryHorizonS();
   const p = predictionAt(predictions[focus], primary);
   const gate = gateView(inference, mode, focus, machines[focus]?.state ?? null, p, asOf, model.predictionStaleMs());
   const show = gate.status === "predict" && p !== null;
+  // a plant of several lines: which line the model learnt from, in plain words (ADR 0033)
+  const trained = trainedOnText(line, p?.trainedOnLine ?? info?.trainedOnLine);
   const reliability = show ? p.reliability : null;
   // the horizon and the reliability stay visible (reliability is one of the honesty items)
   const subtitle = `+${String(primary)} s ahead${reliability === null ? "" : ` · reliability ${reliability}`}`;
@@ -62,6 +66,11 @@ export function PredictionCard({ focus }: { focus: string }) {
           <p className="pred-set" data-testid="overview-prediction-set">
             {confidenceText(p)}
           </p>
+          {trained !== null && (
+            <p className="pred-trained" data-testid="overview-prediction-trained">
+              {trained}
+            </p>
+          )}
           <dl className="pred-facts">
             <div>
               <dt>Time to fault</dt>

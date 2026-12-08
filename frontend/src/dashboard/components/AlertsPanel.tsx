@@ -9,6 +9,7 @@ import type { AlertSeverity } from "../../api/types.ts";
 import { useCanAct, useModel, useRest } from "../context.ts";
 import { GROUP_ORDER, GROUP_TITLE, groupAlerts } from "../state/alerts.ts";
 import { alertKindView } from "../state/predictions.ts";
+import { useShownLine } from "../useShownLine.ts";
 import { useStore } from "../state/store.ts";
 import { AlertTimesText } from "./AlertTimesText.tsx";
 
@@ -36,7 +37,7 @@ export const AlertsPanel = memo(function AlertsPanel() {
   const model = useModel();
   const rest = useRest();
   const alerts = useStore(model.alerts);
-  const line = useStore(model.line);
+  const line = useShownLine();
   const { canAct, operator, why } = useCanAct();
   const [machineId, setMachineId] = useState<string | null>(null);
   const [severity, setSeverity] = useState<AlertSeverity | null>(null);

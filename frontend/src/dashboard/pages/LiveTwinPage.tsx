@@ -11,15 +11,17 @@ import { TwinView } from "../components/TwinView.tsx";
 import { useModel, useServices } from "../context.ts";
 import { setDecor, useDecor } from "../decor.ts";
 import { useStore } from "../state/store.ts";
+import { LineSelector } from "../shell/LineSelector.tsx";
 import { GlassCard } from "../ui/GlassCard.tsx";
 import { Page } from "./Page.tsx";
 
 export function LiveTwinPage() {
   return (
     <Page testId="page-twin" className="page-fill">
+      <LineSelector />
       <GlassCard
         title="Live twin"
-        info="3D view of the line. Drag to orbit, scroll to zoom, click a machine to select it."
+        info="3D view of the line. Drag to orbit, scroll to zoom, click a machine to select it. With several lines, click a line's name on the floor (or pick it above) to fly to it."
         className="twin-full"
         testId="twin-full-card"
         tools={<TwinTools />}
@@ -67,6 +69,17 @@ function TwinTools() {
         data-testid="props-toggle"
       >
         {decor ? "Props on" : "Props off"}
+      </button>
+      <button
+        type="button"
+        className="chip-button"
+        onClick={() => {
+          model.resetView();
+        }}
+        title="Back to the default view of the line you picked (or of every line), after orbiting or zooming"
+        data-testid="reset-view"
+      >
+        Reset view
       </button>
       <ReplayButton replay={replay} />
       {selection !== null && (

@@ -15,9 +15,12 @@ import { DetailsPanel } from "../components/DetailsPanel.tsx";
 import { PredictionSummary } from "../components/PredictionPanel.tsx";
 import { useModel } from "../context.ts";
 import { displayUnit, formatValue } from "../format.ts";
+import { lineOf } from "../state/lines.ts";
 import { rootCauseOf } from "../state/model.ts";
 import { useStore } from "../state/store.ts";
+import { LineSelector } from "../shell/LineSelector.tsx";
 import { SubPills } from "../shell/SubPills.tsx";
+import { useShownLine } from "../useShownLine.ts";
 import { toneOfState } from "../shell/nav.ts";
 import { GlassCard } from "../ui/GlassCard.tsx";
 import { CARD } from "../ui/motion.ts";
@@ -28,7 +31,8 @@ const KEY_SENSORS: SensorField[] = ["speed", "vib", "temp", "load"];
 
 export function MachinesPage() {
   const model = useModel();
-  const line = useStore(model.line);
+  const line = useShownLine();
+  const full = useStore(model.line);
   const machines = useStore(model.machines);
   const lineView = useStore(model.lineView);
   const alerts = useStore(model.alerts);
@@ -42,6 +46,7 @@ export function MachinesPage() {
   }
   return (
     <Page testId="page-machines">
+      <LineSelector />
       <div className="machine-grid">
         {line.topology.order.map((id) => {
           const cfg = line.machines.find((m) => m.id === id);
@@ -56,6 +61,7 @@ export function MachinesPage() {
                   <div>
                     <h3>{id}</h3>
                     <p className="mono card-sub">{cfg?.name ?? ""}</p>
+                    {(line.lines ?? []).length > 1 && <p className="micro card-line">{lineOf(full, id)?.name ?? ""}</p>}
                   </div>
                   <Tag tone={toneOfState(state)}>{label}</Tag>
                 </header>

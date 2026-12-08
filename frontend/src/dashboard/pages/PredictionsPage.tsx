@@ -4,6 +4,7 @@ import { PredictionPanel } from "../components/PredictionPanel.tsx";
 import { useModel } from "../context.ts";
 import { groupAlerts } from "../state/alerts.ts";
 import { useStore } from "../state/store.ts";
+import { LineSelector } from "../shell/LineSelector.tsx";
 import { SubPills } from "../shell/SubPills.tsx";
 import { GlassCard } from "../ui/GlassCard.tsx";
 import { Page } from "./Page.tsx";
@@ -13,6 +14,7 @@ export function PredictionsPage({ tab }: { tab: "predictions" | "alerts" }) {
   const unacked = groupAlerts(alerts.values()).activeUnacked.length;
   return (
     <Page testId={`page-${tab}`}>
+      <LineSelector />
       <SubPills
         id="predictions"
         label="AI Predictions"

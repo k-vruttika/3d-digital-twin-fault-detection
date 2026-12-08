@@ -57,7 +57,7 @@ import { FpsMeter } from "./fps.ts";
 import { ItemFlow } from "./items.ts";
 import { bufferLabelVisible, machineLabelVisible, type LabelMode } from "./labelPolicy.ts";
 import { canvasLabelFactory, type LabelTextureFactory } from "./labels.ts";
-import { computeLayout, footprintOf, type LineLayout, type Placement } from "./layout.ts";
+import { computeLayout, footprintOf, type Bounds, type LineLayout, type Placement } from "./layout.ts";
 import { MachineModel } from "./machineModel.ts";
 import { pickTarget, type PickTarget } from "./picking.ts";
 import { ListenerRegistry, ResourceTracker } from "./resources.ts";
@@ -88,6 +88,11 @@ export interface SelectEvent {
   machineId: string | null;
 }
 
+/** A line plaque was clicked (a plant of several lines); the camera flies to that line. */
+export interface LineEvent {
+  lineId: string;
+}
+
 export interface HoverEvent {
   target: PickTarget | null;
   tooltip: TooltipModel | null;
@@ -99,6 +104,12 @@ export interface HoverEvent {
 interface EngineEvents {
   select: (e: SelectEvent) => void;
   hover: (e: HoverEvent) => void;
+  line: (e: LineEvent) => void;
+}
+
+interface Framing {
+  target: Vector3;
+  position: Vector3;
 }
 
 export interface RendererLike {
@@ -189,6 +200,7 @@ export class TwinEngine {
   private readonly events: { [K in keyof EngineEvents]: Set<EngineEvents[K]> } = {
     select: new Set(),
     hover: new Set(),
+    line: new Set(),
   };
   private readonly cache: GeometryCache;
   private readonly beltTexture;
@@ -218,6 +230,10 @@ export class TwinEngine {
   private insets: ViewInsets | null = null;
   /** Camera distance of the last framing (frame()); scales the optional fog. */
   private framingDistance = 20;
+  /** The production line the camera frames (null: the whole plant / the one line). */
+  private focusLineId: string | null = null;
+  /** A running camera flight (frameLine), advanced by tick(). */
+  private flight: { from: Framing; to: Framing; t: number } | null = null;
   private connected = true;
   private selectedId: string | null = null;
   private hovered: PickTarget | null = null;
@@ -302,6 +318,7 @@ export class TwinEngine {
     });
     this.listeners.add(this.renderer.domElement, "pointerdown", (e: PointerEvent) => {
       this.downAt = { x: e.clientX, y: e.clientY };
+      this.flight = null; // the user takes the camera: a flight stops where it is
     });
     this.listeners.add(this.renderer.domElement, "pointerup", (e: PointerEvent) => {
       this.onPointerUp(e);
@@ -364,6 +381,9 @@ export class TwinEngine {
     this.machines.get(this.selectedId ?? "")?.setSelected(true);
 
     this.addFloor(ctx, layout);
+    this.addLineTags(ctx, layout);
+    if (!layout.lines.some((l) => l.lineId === this.focusLineId)) this.focusLineId = null;
+    this.flight = null;
     this.renderer.shadowMap.enabled = line.machines.length <= this.cfg.render.shadowMaxMachines;
     this.lights.sun.castShadow = this.renderer.shadowMap.enabled;
     this.frame(layout);
@@ -547,6 +567,11 @@ export class TwinEngine {
     return this.selectedId;
   }
 
+  /** A line plaque was clicked (a plant of several lines); same as on("line", cb). */
+  onLine(cb: (e: LineEvent) => void): () => void {
+    return this.on("line", cb);
+  }
+
   on<K extends keyof EngineEvents>(event: K, cb: EngineEvents[K]): () => void {
     const set = this.events[event] as Set<EngineEvents[K]>;
     set.add(cb);
@@ -619,7 +644,10 @@ export class TwinEngine {
     const { itemSpacing, itemSize } = this.cfg.conveyor;
     this.items?.update(dt, itemSpacing, itemSize, this.cfg.beltSpeed, (m) => this.itemsVisible(m.id));
     if (this.pointer !== null) this.updateHover();
+    this.advanceFlight(dt);
     this.controls.update();
+    // a cutaway: roof beams and lamps go while the camera looks down from above them
+    if (this.hall !== null) this.hall.ceiling.visible = this.camera.position.y < this.hall.ceilingY;
     this.updateLabels();
     this.renderer.render(this.scene, this.camera);
     this.fpsMeter?.frame(nowMs);
@@ -785,6 +813,44 @@ export class TwinEngine {
     return { cfg: this.cfg, cache: this.cache, tracker: this.layoutTracker, beltTexture: this.beltTexture, pickMaterial };
   }
 
+  /** How far a plant line's sign stands out left of the row's first machine (m). */
+  private signReach(layout: LineLayout): number {
+    if (layout.lines.length < 2) return 0;
+    return (this.cfg.scene?.factory?.markingInset ?? 1) + 0.3 + this.cfg.lineTags.width;
+  }
+
+  /**
+   * A plant of several lines: a standing sign with the line's name at the start of each row,
+   * facing the default camera (click: fly to that line).
+   */
+  private addLineTags(ctx: BuildContext, layout: LineLayout): void {
+    if (layout.lines.length < 2 || this.labelFactory === null) return;
+    const c = this.cfg.colors;
+    const { width, boardY, fontPx } = this.cfg.lineTags;
+    const reach = this.signReach(layout);
+    const postMat = ctx.tracker.track(new MeshStandardMaterial({ color: c.label.background, roughness: 0.6 }));
+    for (const area of layout.lines) {
+      const made = this.labelFactory(area.name, { text: c.label.text, background: c.label.background, accent: c.selection, fontPx });
+      if (made === null) continue;
+      const h = width / made.aspect;
+      const x = area.bounds.minX - reach + width / 2;
+      const z = (area.bounds.minZ + area.bounds.maxZ) / 2;
+      const sign = new Group();
+      sign.name = `line-tag-${area.lineId}`;
+      sign.userData.lineId = area.lineId;
+      const boardMat = ctx.tracker.track(new MeshBasicMaterial({ map: ctx.tracker.track(made.texture) }));
+      const board = new Mesh(this.cache.plane, boardMat);
+      board.scale.set(width, h, 1);
+      board.position.set(x, boardY + h / 2, z);
+      const post = new Mesh(this.cache.box, postMat);
+      post.scale.set(0.08, boardY, 0.08);
+      post.position.set(x, boardY / 2, z - 0.05);
+      sign.add(board, post);
+      this.world.add(sign);
+      this.pickables.push(board, post);
+    }
+  }
+
   private addFloor(ctx: BuildContext, layout: LineLayout): void {
     const factory = this.cfg.scene?.factory;
     if (factory !== undefined) {
@@ -797,7 +863,9 @@ export class TwinEngine {
         const built = buildMachine(ctx, m, footprintOf(m.kind, this.cfg.layout));
         return { root: built.root, materials: built.materials.map((x) => x.material), belt: built.belt };
       };
-      this.hall = buildFactoryHall({ cache: this.cache, tracker: ctx.tracker, ghost }, layout, factory, this.theme);
+      // a plant (ADR 0033): the real lines stand where the decorative ones would, so there are none
+      const hallCfg = layout.lines.length > 1 ? { ...factory, extraLines: { ...factory.extraLines, count: 0 } } : factory;
+      this.hall = buildFactoryHall({ cache: this.cache, tracker: ctx.tracker, ghost }, { ...layout, bounds: this.focusBoundsAll(layout) }, hallCfg, this.theme);
       this.hall.props.visible = this.decorOn;
       this.world.add(this.hall.root);
       return;
@@ -823,27 +891,107 @@ export class TwinEngine {
     this.world.add(floor, grid);
   }
 
+  /**
+   * Frame one production line of a plant, or the whole plant (null). The camera flies there
+   * in `cameraFlyS` (a drag stops the flight); `animate` false (or no frame loop) jumps.
+   */
+  frameLine(lineId: string | null, animate = true): void {
+    const layout = this.layout;
+    if (layout === null) return;
+    const id = lineId !== null && layout.lines.some((l) => l.lineId === lineId) ? lineId : null;
+    if (id === this.focusLineId && this.flight !== null) return; // already flying there
+    this.focusLineId = id;
+    const goal = this.focusFraming(layout);
+    if (!animate || this.cfg.cameraFlyS <= 0 || this.requestFrame === null) {
+      this.flight = null;
+      this.applyFraming(goal);
+      return;
+    }
+    this.flight = { from: { position: this.camera.position.clone(), target: this.controls.target.clone() }, to: goal, t: 0 };
+  }
+
+  /** The production line the camera frames (null: the whole plant). */
+  get framedLine(): string | null {
+    return this.focusLineId;
+  }
+
+  /** What the camera frames: the picked line or the whole plant, the row signs included. */
+  private focusBounds(layout: LineLayout): Bounds {
+    const b = layout.lines.find((l) => l.lineId === this.focusLineId)?.bounds ?? layout.bounds;
+    return { ...b, minX: b.minX - this.signReach(layout) };
+  }
+
+  /** The framing for the current focus: one picked line is seen from higher up (lineTags.focusElevationDeg). */
+  private focusFraming(layout: LineLayout): Framing {
+    const steep = this.focusLineId !== null ? this.cfg.lineTags.focusElevationDeg : undefined;
+    return this.framing(this.focusBounds(layout), steep);
+  }
+
+  /** The whole plant with the row signs: the hall's floor and walls must hold them too. */
+  private focusBoundsAll(layout: LineLayout): Bounds {
+    return { ...layout.bounds, minX: layout.bounds.minX - this.signReach(layout) };
+  }
+
+  /** Back to the default view of what is shown (the picked line, or every line), after orbiting or zooming. */
+  resetView(animate = true): void {
+    if (this.layout === null) return;
+    this.flight = null;
+    this.frameLine(this.focusLineId, animate);
+  }
+
+  /** Camera target and position that fit `bounds` into the free part of the view. */
+  private framing(bounds: Bounds, elevationDeg?: number): Framing & { distance: number } {
+    const { minX, maxX, minZ, maxZ } = bounds;
+    const cx = (minX + maxX) / 2;
+    const cz = (minZ + maxZ) / 2;
+    let tanV = Math.tan((this.camera.fov * Math.PI) / 360);
+    let tanH = tanV * Math.max(this.camera.aspect, 0.1);
+    if (this.insets !== null) {
+      const { w, h } = this.containerSize();
+      tanV *= Math.max(0.1, (h - this.insets.top - this.insets.bottom) / h);
+      tanH *= Math.max(0.1, (w - this.insets.left - this.insets.right) / w);
+    }
+    const fit = Math.max((maxX - minX) / 2 / tanH, (maxZ - minZ) / 2 / tanV, 4);
+    const d = fit * 1.15 + 2;
+    const distance = Math.hypot(d * 0.05, d * 0.5, d * 0.9);
+    // default: about 29 degrees down; a given elevation keeps the distance and tilts the view
+    const e = elevationDeg === undefined ? null : (elevationDeg * Math.PI) / 180;
+    const up = e === null ? d * 0.5 : distance * Math.sin(e);
+    const back = e === null ? d * 0.9 : distance * Math.cos(e);
+    return { target: new Vector3(cx, 0.8, cz), position: new Vector3(cx - d * 0.05, up, cz + back), distance };
+  }
+
+  private applyFraming(f: Framing): void {
+    this.controls.target.copy(f.target);
+    this.camera.position.copy(f.position);
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
+  }
+
+  private advanceFlight(dt: number): void {
+    const fl = this.flight;
+    if (fl === null) return;
+    fl.t = Math.min(1, fl.t + dt / this.cfg.cameraFlyS);
+    const k = fl.t < 0.5 ? 4 * fl.t ** 3 : 1 - (-2 * fl.t + 2) ** 3 / 2; // ease in-out (cubic)
+    this.controls.target.lerpVectors(fl.from.target, fl.to.target, k);
+    this.camera.position.lerpVectors(fl.from.position, fl.to.position, k);
+    this.camera.lookAt(this.controls.target);
+    if (fl.t >= 1) this.flight = null;
+  }
+
   private frame(layout: LineLayout): void {
     const { minX, maxX, minZ, maxZ } = layout.bounds;
     const cx = (minX + maxX) / 2;
     const cz = (minZ + maxZ) / 2;
     const extent = Math.max(maxX - minX, maxZ - minZ, 4);
-    // Distance that fits the footprint into both the vertical and the horizontal field of view.
-    let tanV = Math.tan((this.camera.fov * Math.PI) / 360);
-    let tanH = tanV * Math.max(this.camera.aspect, 0.1);
-    if (this.insets !== null) {
-      // only the free rectangle counts: shrink both half-angles to its share of the canvas
-      const { w, h } = this.containerSize();
-      const fw = Math.max(0.1, (w - this.insets.left - this.insets.right) / w);
-      const fh = Math.max(0.1, (h - this.insets.top - this.insets.bottom) / h);
-      tanV *= fh;
-      tanH *= fw;
-    }
-    const fit = Math.max((maxX - minX) / 2 / tanH, (maxZ - minZ) / 2 / tanV, 4);
-    const d = fit * 1.15 + 2;
-    this.framingDistance = Math.hypot(d * 0.05, d * 0.5, d * 0.9);
-    this.controls.target.set(cx, 0.8, cz);
-    this.camera.position.set(cx - d * 0.05, d * 0.5, cz + d * 0.9);
+    // the whole plant sets the far plane, fog and lights; the camera frames the focused line
+    const whole = this.framing(layout.bounds);
+    const d = whole.distance;
+    this.framingDistance = d;
+    this.flight = null;
+    const goal = this.focusFraming(layout);
+    this.controls.target.copy(goal.target);
+    this.camera.position.copy(goal.position);
     this.camera.far = Math.max(500, d * 10);
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(this.controls.target);
@@ -942,6 +1090,12 @@ export class TwinEngine {
     if (down !== null && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;
     const rect = this.renderer.domElement.getBoundingClientRect();
     const target = this.pickAt(e.clientX - rect.left, e.clientY - rect.top);
+    if (target?.kind === "line") {
+      // a line plaque: fly to that line; the selection stays
+      for (const cb of this.events.line) cb({ lineId: target.id });
+      this.frameLine(target.id);
+      return;
+    }
     this.select(target?.kind === "machine" ? target.id : null);
   }
 
@@ -970,6 +1124,7 @@ export class TwinEngine {
         this.cfg,
       );
     }
+    if (target.kind === "line") return null;
     const b = this.buffers.get(target.id);
     if (b === undefined) return null;
     return bufferTooltip(b.placement, { status: b.status, why: b.why });

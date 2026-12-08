@@ -119,11 +119,20 @@ export interface Bounds {
   maxZ: number;
 }
 
+/** One production line of the layout: its machines and floor rectangle (one entry for one line). */
+export interface LineArea {
+  lineId: string;
+  name: string;
+  machineIds: string[];
+  bounds: Bounds;
+}
+
 export interface LineLayout {
   topology: FlowTopology;
   machines: Map<string, Placement>;
   buffers: BufferPlacement[];
   bounds: Bounds;
+  lines: LineArea[];
 }
 
 export function footprintOf(kind: string, cfg: LayoutConfig): Footprint {
@@ -132,6 +141,49 @@ export function footprintOf(kind: string, cfg: LayoutConfig): Footprint {
 
 export function computeLayout(line: LineResponse, cfg: LayoutConfig): LineLayout {
   if (cfg.rowLength < 1) throw new Error("layout.rowLength must be >= 1");
+  const groups = (line.lines ?? []).filter((g) => g.machineIds.length > 0);
+  if (groups.length > 1) return plantLayout(line, groups, cfg);
+  const one = singleLayout(line, cfg);
+  const g = groups[0];
+  const area = { lineId: g?.lineId ?? line.lineId, name: g?.name ?? line.lineId, machineIds: one.topology.order, bounds: one.bounds };
+  return { ...one, lines: [area] };
+}
+
+/** The part of the line response that belongs to one line of a plant. */
+function subLine(line: LineResponse, ids: ReadonlySet<string>, lineId: string): LineResponse {
+  const pick = <T>(rec: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(rec).filter(([id]) => ids.has(id)));
+  return {
+    ...line,
+    lineId,
+    lines: [],
+    machines: line.machines.filter((m) => ids.has(m.id)),
+    buffers: line.buffers.filter((b) => ids.has(b.from) && ids.has(b.to)),
+    topology: {
+      order: line.topology.order.filter((id) => ids.has(id)),
+      upstream: pick(line.topology.upstream),
+      downstream: pick(line.topology.downstream),
+    },
+  };
+}
+
+function plantLayout(line: LineResponse, groups: NonNullable<LineResponse["lines"]>, cfg: LayoutConfig): LineLayout {
+  const machines = new Map<string, Placement>();
+  const buffers: BufferPlacement[] = [];
+  const lines: LineArea[] = [];
+  let front: number | null = null; // the front edge (max z) the next line must stay behind
+  for (const g of groups) {
+    const sub = singleLayout(subLine(line, new Set(g.machineIds), g.lineId), cfg);
+    const dz: number = front === null ? 0 : front - cfg.lineSpacing - sub.bounds.maxZ;
+    for (const p of sub.machines.values()) machines.set(p.id, { ...p, z: p.z + dz });
+    for (const b of sub.buffers) buffers.push({ ...b, z: b.z + dz, path: b.path.map(([x, z]) => [x, z + dz] as [number, number]) });
+    const bounds: Bounds = { ...sub.bounds, minZ: sub.bounds.minZ + dz, maxZ: sub.bounds.maxZ + dz };
+    lines.push({ lineId: g.lineId, name: g.name, machineIds: sub.topology.order, bounds });
+    front = bounds.minZ;
+  }
+  return { topology: flowTopology(line), machines, buffers, bounds: boundsOf([...machines.values()]), lines };
+}
+
+function singleLayout(line: LineResponse, cfg: LayoutConfig): Omit<LineLayout, "lines"> {
   const topology = flowTopology(line);
   const byId = new Map(line.machines.map((m) => [m.id, m]));
   const machines = new Map<string, Placement>();

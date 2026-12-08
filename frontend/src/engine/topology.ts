@@ -5,7 +5,8 @@
  * uses for root causes, so the frontend never re-derives neighbours differently. The flow order
  * for the layout follows the buffers (a topological sort, config order breaks ties); a line
  * without buffers is laid out in config order (`line_single.yaml`). A cycle falls back to config
- * order with a warning; a branch is kept and reported.
+ * order with a warning; a branch is kept and reported. In a plant of several lines (ADR 0033) the
+ * order runs line by line: every machine of Line 1, then Line 2, ...
  */
 import type { LineBuffer, LineResponse } from "../api/types.ts";
 
@@ -37,7 +38,7 @@ export function flowTopology(line: LineResponse): FlowTopology {
 
   let order = configOrder;
   if (buffers.length > 0) {
-    const sorted = topologicalOrder(configOrder, buffers);
+    const sorted = byLine(line, topologicalOrder(configOrder, buffers));
     if (sorted === null) {
       warnings.push("the buffers form a cycle; machines are laid out in config order");
     } else {
@@ -57,6 +58,18 @@ export function flowTopology(line: LineResponse): FlowTopology {
     }
   }
   return { order, upstream, downstream, buffers, warnings };
+}
+
+/** The machines of a plant in line order, each line keeping the given (flow) order. */
+function byLine(line: LineResponse, order: string[] | null): string[] | null {
+  const groups = line.lines ?? [];
+  if (order === null || groups.length < 2) return order;
+  const lineOf = new Map<string, number>();
+  groups.forEach((g, i) => {
+    for (const id of g.machineIds) lineOf.set(id, i);
+  });
+  const rank = (id: string): number => lineOf.get(id) ?? groups.length;
+  return order.map((id, i) => ({ id, i })).sort((a, b) => rank(a.id) - rank(b.id) || a.i - b.i).map((x) => x.id);
 }
 
 /** Kahn's algorithm; ties broken by config order. null if the links contain a cycle. */

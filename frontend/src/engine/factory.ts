@@ -62,6 +62,9 @@ export interface FactoryHall {
   props: Group;
   /** The hall's floor rectangle (x0..x1, z0..z1). */
   extent: Bounds;
+  /** Roof beams and hanging lamps: the engine hides them while the camera is above `ceilingY` (a cutaway). */
+  ceiling: Group;
+  ceilingY: number;
 }
 
 /** One placed box / plane / cylinder: centre, size (unit geometry scale) and a turn about y. */
@@ -279,7 +282,7 @@ function toWorld(p: Placement, part: Place, dz: number): Place {
  */
 export function buildFactoryHall(
   ctx: HallContext,
-  line: Pick<LineLayout, "bounds" | "machines">,
+  line: Pick<LineLayout, "bounds" | "machines"> & { lines?: readonly { bounds: Bounds }[] },
   cfg: FactoryConfig,
   theme: { floor: number; background: number },
 ): FactoryHall {
@@ -329,14 +332,25 @@ export function buildFactoryHall(
   const rz0 = bounds.minZ - m;
   const rz1 = bounds.maxZ + m;
   const lw = cfg.lineWidth;
-  const yellow: Place[] = [strip(rx0, rz0, rx1, rz0, lw), strip(rx0, rz1, rx1, rz1, lw), strip(rx0, rz0, rx0, rz1, lw), strip(rx1, rz0, rx1, rz1, lw)];
-  // hatched keep-clear bands at both ends of the line (diagonal yellow bars)
-  for (const ex of [rx0 - 1.4, rx1 + 0.2]) {
-    for (let k = 0; k < 6; k++) {
-      const z = rz0 + ((rz1 - rz0) * (k + 0.5)) / 6;
-      yellow.push(strip(ex, z - 0.25, ex + 1.2, z + 0.25, lw * 1.4));
+  // a plant of several lines (ADR 0033): each line gets its own outlined floor area, a walkway runs
+  // between neighbouring lines, and the start of each row is left free for the line's sign
+  const areas = (line.lines ?? []).length > 1 ? (line.lines ?? []).map((l) => l.bounds) : [bounds];
+  const plant = areas.length > 1;
+  const yellow: Place[] = [];
+  for (const a of areas) {
+    const ax0 = a.minX - m;
+    const ax1 = a.maxX + m;
+    const az0 = a.minZ - m;
+    const az1 = a.maxZ + m;
+    yellow.push(strip(ax0, az0, ax1, az0, lw), strip(ax0, az1, ax1, az1, lw), strip(ax0, az0, ax0, az1, lw), strip(ax1, az0, ax1, az1, lw));
+    // hatched keep-clear bands at the ends of the line (diagonal yellow bars); a plant's row start holds its sign
+    for (const ex of plant ? [ax1 + 0.2] : [ax0 - 1.4, ax1 + 0.2]) {
+      for (let k = 0; k < 6; k++) {
+        const z = az0 + ((az1 - az0) * (k + 0.5)) / 6;
+        yellow.push(strip(ex, z - 0.25, ex + 1.2, z + 0.25, lw * 1.4));
+      }
+      yellow.push(strip(ex, az0, ex + 1.2, az0, lw), strip(ex, az1, ex + 1.2, az1, lw));
     }
-    yellow.push(strip(ex, rz0, ex + 1.2, rz0, lw), strip(ex, rz1, ex + 1.2, rz1, lw));
   }
   const walkZ0 = rz1 + cfg.walkway.offset;
   const walkZ1 = walkZ0 + cfg.walkway.width;
@@ -345,6 +359,21 @@ export function buildFactoryHall(
     strip(x0 + 0.6, walkZ1, x1 - 0.6, walkZ1, lw),
     ...dashed(x0 + 1, (walkZ0 + walkZ1) / 2, x1 - 1, (walkZ0 + walkZ1) / 2, lw * 0.8, 0.9, 0.7),
   ];
+  // walkways between neighbouring lines, centred in the free floor between their outlines
+  const byDepth = [...areas].sort((a, b) => b.maxZ - a.maxZ);
+  for (let k = 1; k < byDepth.length; k++) {
+    const front = byDepth[k - 1];
+    const back = byDepth[k];
+    if (front === undefined || back === undefined) continue;
+    const mid = (front.minZ - m + back.maxZ + m) / 2;
+    const half = Math.min(cfg.walkway.width / 2, (front.minZ - back.maxZ - 2 * m) / 2 - 0.3);
+    if (half <= 0) continue;
+    walkway.push(
+      strip(x0 + 0.6, mid - half, x1 - 0.6, mid - half, lw),
+      strip(x0 + 0.6, mid + half, x1 - 0.6, mid + half, lw),
+      ...dashed(x0 + 1, mid, x1 - 1, mid, lw * 0.8, 0.9, 0.7),
+    );
+  }
   root.add(
     instanced(ctx, plane, material(ctx, c.safety, { roughness: 0.6 }), yellow, "factory-markings"),
     instanced(ctx, plane, material(ctx, c.walkway, { roughness: 0.6 }), walkway, "factory-walkway"),
@@ -395,14 +424,18 @@ export function buildFactoryHall(
   const beams: Place[] = [{ x: cx, y: H - 0.2, z: z0 + cs, sx: W, sy: 0.4, sz: 0.25 }];
   for (let k = 0; k <= backBays; k++) beams.push({ x: x0 + (W * k) / backBays, y: H - 0.2, z: cz, sx: 0.25, sy: 0.4, sz: D });
   const steel = material(ctx, c.steel, { roughness: 0.5, metalness: 0.55 });
-  root.add(instanced(ctx, box, steel, columns, "factory-columns"), instanced(ctx, box, steel, beams, "factory-beams"));
+  const ceiling = new Group();
+  ceiling.name = "factory-ceiling";
+  root.add(instanced(ctx, box, steel, columns, "factory-columns"), ceiling);
+  ceiling.add(instanced(ctx, box, steel, beams, "factory-beams"));
 
   // ---------------------------------------------------------------- hanging lamps over the line
   const lampY = H - cfg.lamps.drop;
   const shades: Place[] = [];
   const glows: Place[] = [];
   const cables: Place[] = [];
-  const lampRows = [bounds.minZ - 0.5, bounds.maxZ + 0.5];
+  // a plant: one lamp row straight over each line, so no lamp hangs between the camera and a line
+  const lampRows = plant ? areas.map((a) => (a.minZ + a.maxZ) / 2) : [bounds.minZ - 0.5, bounds.maxZ + 0.5];
   for (let k = 1; k <= extraCount; k++) lampRows.push((bounds.minZ + bounds.maxZ) / 2 - k * lineShift);
   const lampCols = Math.max(2, Math.round((bounds.maxX - bounds.minX) / cfg.lamps.spacing) + 1);
   for (const z of lampRows)
@@ -412,7 +445,7 @@ export function buildFactoryHall(
       glows.push({ x, y: lampY - 0.12, z, sx: 0.56, sy: 0.02, sz: 0.56 });
       cables.push({ x, y: (lampY + H - 0.4) / 2, z, sx: 0.02, sy: H - 0.4 - lampY, sz: 0.02 });
     }
-  root.add(
+  ceiling.add(
     instanced(ctx, cylinder, material(ctx, c.steel, { roughness: 0.4, metalness: 0.6 }), shades, "factory-lamp-shades"),
     instanced(ctx, cylinder, material(ctx, c.lamp, { roughness: 0.3, emissive: c.lamp, emissiveIntensity: cfg.lamps.glow }), glows, "factory-lamp-glow"),
     instanced(ctx, box, steel, cables, "factory-lamp-cables"),
@@ -570,8 +603,12 @@ export function buildFactoryHall(
   const drops: Place[] = [];
   const posts: Place[] = [];
   const rails: Place[] = [];
-  const rows = new Map<number, Placement[]>();
-  for (const p of placements) rows.set(p.row, [...(rows.get(p.row) ?? []), p]);
+  // one row per layout row and depth: the lines of a plant all have a row 0, at different depths
+  const rows = new Map<string, Placement[]>();
+  for (const p of placements) {
+    const key = `${String(p.row)}@${p.z.toFixed(2)}`;
+    rows.set(key, [...(rows.get(key) ?? []), p]);
+  }
   for (const row of rows.values()) {
     let minX = Infinity;
     let maxX = -Infinity;
@@ -612,5 +649,5 @@ export function buildFactoryHall(
   props.add(detailGroup);
 
   root.add(props);
-  return { root, props, extent: { minX: x0, maxX: x1, minZ: z0, maxZ: z1 } };
+  return { root, props, extent: { minX: x0, maxX: x1, minZ: z0, maxZ: z1 }, ceiling, ceilingY: lampY - 0.4 };
 }

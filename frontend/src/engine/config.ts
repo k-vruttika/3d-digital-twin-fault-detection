@@ -23,6 +23,8 @@ export interface LayoutConfig {
   rowSpacing: number;
   /** Gap between neighbouring machines along a row (buffers sit in it). */
   gap: number;
+  /** Free floor between two production lines of a plant (ADR 0033): Line 1 in front, the next behind. */
+  lineSpacing: number;
   footprints: Record<MachineKind, Footprint>;
   defaultFootprint: Footprint;
 }
@@ -42,6 +44,14 @@ export interface VisualConfig {
   indexerTurnsPerS: number;
   /** Camera-head sweeps per second at rate 1. */
   cameraSweepHz: number;
+  /** Camera flight to one production line or to the whole plant, in seconds (0 = jump). */
+  cameraFlyS: number;
+  /**
+   * A plant of several lines (ADR 0033): a standing name sign at the start of each row (width and
+   * height of its board's bottom edge, m; font size), and the camera elevation (degrees) when one
+   * line is picked: steep enough that the lines in front and the lamps stay out of the view.
+   */
+  lineTags: { width: number; boardY: number; fontPx: number; focusElevationDeg: number };
   conveyor: {
     beltWidth: number;
     height: number;
@@ -203,6 +213,7 @@ export const DEFAULT_CONFIG: VisualConfig = {
     rowLength: 6,
     rowSpacing: 7,
     gap: 1.8,
+    lineSpacing: 8,
     footprints: {
       CONVEYOR: { length: 4, width: 1.3 },
       CNC: { length: 2.6, width: 2.4 },
@@ -219,6 +230,8 @@ export const DEFAULT_CONFIG: VisualConfig = {
   spindleTurnsPerS: 6,
   indexerTurnsPerS: 0.4,
   cameraSweepHz: 0.25,
+  cameraFlyS: 0.9,
+  lineTags: { width: 2.4, boardY: 1.1, fontPx: 72, focusElevationDeg: 46 },
   conveyor: { beltWidth: 0.8, height: 0.85, rollerPitch: 0.25, itemSpacing: 0.9, itemSize: 0.28 },
   buffer: { maxStack: 12, boxSize: 0.24, perLayer: 6 },
   transfer: { width: 0.7, height: 0.04, railWidth: 0.05, chevronSpacing: 0.9 },

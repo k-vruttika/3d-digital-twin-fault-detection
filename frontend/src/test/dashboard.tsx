@@ -165,6 +165,24 @@ export class FakeEngine implements EngineHandle {
   dispose(): void {
     this.calls.push("dispose");
   }
+  /** frameLine calls (a plant): [lineId, animate]. */
+  framed: [string | null, boolean | undefined][] = [];
+  frameLine(lineId: string | null, animate?: boolean): void {
+    this.framed.push([lineId, animate]);
+  }
+  resets = 0;
+  resetView(): void {
+    this.resets += 1;
+  }
+  lineCbs = new Set<(e: { lineId: string }) => void>();
+  onLine(cb: (e: { lineId: string }) => void): () => void {
+    this.lineCbs.add(cb);
+    return () => this.lineCbs.delete(cb);
+  }
+  /** Simulate a click on a line plaque in the 3D view. */
+  clickLine(lineId: string): void {
+    for (const cb of this.lineCbs) cb({ lineId });
+  }
   on(_event: "select", cb: (e: { machineId: string | null }) => void): () => void {
     this.selectCbs.add(cb);
     return () => this.selectCbs.delete(cb);

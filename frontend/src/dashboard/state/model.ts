@@ -70,6 +70,10 @@ export interface EngineLike {
   setMode(mode: "live" | "replay"): void;
   select(machineId: string | null): void;
   setLabelMode(mode: LabelMode): void;
+  /** A plant of several lines: frame one line (null: all lines). */
+  frameLine?(lineId: string | null, animate?: boolean): void;
+  /** Back to the default view of what is shown. */
+  resetView?(animate?: boolean): void;
 }
 
 export type ReadingListener = (reading: Reading) => void;
@@ -89,6 +93,8 @@ export class DashboardModel implements EngineSink {
   readonly connection: Store<ConnectionView>;
   readonly auth: Store<AuthState> = createStore<AuthState>(INITIAL_AUTH);
   readonly selection: Store<string | null> = createStore<string | null>(null);
+  /** The production line the pages show in a plant of several lines (ADR 0033); null = all lines. */
+  readonly lineFilter: Store<string | null> = createStore<string | null>(null);
   readonly modeStore: Store<"live" | "replay"> = createStore<"live" | "replay">("live");
   readonly labelMode: Store<LabelMode> = createStore<LabelMode>("auto");
   /** The event time the screen shows: the newest reading (live) or the replay time. */
@@ -137,7 +143,9 @@ export class DashboardModel implements EngineSink {
     for (const m of line.machines) next[m.id] = prev[m.id] ?? emptyMachine(m.id);
     this.machines.set(next);
     if (this.selection.get() !== null && next[this.selection.get() ?? ""] === undefined) this.select(null);
+    if (!(line.lines ?? []).some((g) => g.lineId === this.lineFilter.get()) || (line.lines ?? []).length < 2) this.lineFilter.set(null);
     this.engine?.loadLayout(line);
+    this.engine?.frameLine?.(this.lineFilter.get(), false);
   }
 
   applySnapshot(snapshot: WsSnapshotData | SnapshotLike): void {
@@ -316,6 +324,7 @@ export class DashboardModel implements EngineSink {
     engine.setConnected(this.connection.get().status === "connected");
     engine.setLabelMode(this.labelMode.get());
     engine.select(this.selection.get());
+    engine.frameLine?.(this.lineFilter.get(), false);
     this.highlightKeys.clear();
     this.refreshHighlights();
     this.engineReady.set(true);
@@ -358,6 +367,25 @@ export class DashboardModel implements EngineSink {
     const id = machineId !== null && this.machines.get()[machineId] !== undefined ? machineId : null;
     this.selection.set(id);
     this.engine?.select(id);
+  }
+
+  /**
+   * Show one production line of a plant (null: all lines): the pages filter to it and the 3D twin
+   * flies there. A selected machine on another line is let go.
+   */
+  selectLine(lineId: string | null): void {
+    const groups = this.line.get()?.lines ?? [];
+    const group = groups.length > 1 ? groups.find((g) => g.lineId === lineId) : undefined;
+    const id = group?.lineId ?? null;
+    this.lineFilter.set(id);
+    const sel = this.selection.get();
+    if (group !== undefined && sel !== null && !group.machineIds.includes(sel)) this.select(null);
+    this.engine?.frameLine?.(id);
+  }
+
+  /** The 3D view back to its default framing (the picked line, or every line). */
+  resetView(): void {
+    this.engine?.resetView?.();
   }
 
   setLabelMode(mode: LabelMode): void {

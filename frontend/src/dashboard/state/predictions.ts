@@ -11,11 +11,13 @@
  *   relative to the time on screen (live: newest data; replay: the replay time).
  */
 import type { Alert, MachineState, Prediction, PredictResponse } from "../../api/types.ts";
+import { NO_MODEL_TEXT } from "./lines.ts";
 
 export type HealthClass = "NORMAL" | "WARNING" | "FAULT";
 export const HEALTH_CLASSES: readonly HealthClass[] = ["NORMAL", "WARNING", "FAULT"];
 
-export type GateStatus = "predict" | "warming_up" | "waiting" | "stopped" | "unavailable" | "no_recent";
+/** no_model: a plant of several lines, and the models do not fit this machine (ADR 0033). */
+export type GateStatus = "predict" | "warming_up" | "waiting" | "stopped" | "unavailable" | "no_recent" | "no_model";
 
 const STOPPED: ReadonlySet<string> = new Set(["IDLE", "FAULT", "MAINTENANCE", "STALE", "OFFLINE"]);
 const WAITING: ReadonlySet<string> = new Set(["STARVED", "BLOCKED"]);
@@ -66,6 +68,8 @@ export function gateText(status: GateStatus, runLen = 0, window = 0): string | n
       return "Predictions unavailable (inference not ready)";
     case "no_recent":
       return "No recent prediction";
+    case "no_model":
+      return NO_MODEL_TEXT;
   }
 }
 
@@ -309,6 +313,7 @@ export function gateView(
   asOf: string | null,
   staleMs: number,
 ): GateView {
+  if (inference?.inference.noModel?.[id] !== undefined) return { status: "no_model", text: gateText("no_model") };
   const local = localGate(state, primary, asOf, staleMs);
   const g = mode === "live" ? inference?.machines?.[id]?.gate : undefined;
   if (g === undefined) return { status: local, text: gateText(local) };

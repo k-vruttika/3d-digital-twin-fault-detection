@@ -7,6 +7,7 @@ import { ScenarioPanel } from "../components/ScenarioPanel.tsx";
 import { WhatIfPanel } from "../components/WhatIfPanel.tsx";
 import { useModel } from "../context.ts";
 import { useStore } from "../state/store.ts";
+import { LineSelector } from "../shell/LineSelector.tsx";
 import { SubPills } from "../shell/SubPills.tsx";
 import { GlassCard } from "../ui/GlassCard.tsx";
 import { Page } from "./Page.tsx";
@@ -16,6 +17,7 @@ export function LabPage({ tab }: { tab: "whatif" | "faults" }) {
   const scenario = (sources?.capabilities ?? []).includes("scenario");
   return (
     <Page testId={`page-lab-${tab}`}>
+      {tab === "faults" && <LineSelector />}
       <SubPills
         id="lab"
         label="Simulation Lab"

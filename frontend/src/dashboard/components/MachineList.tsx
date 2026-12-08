@@ -8,9 +8,11 @@ import { useMemo, type KeyboardEvent } from "react";
 
 import { bufferStatus, stateLabel } from "../../engine/visuals.ts";
 import { useModel } from "../context.ts";
-import { lineName, stateTone } from "../format.ts";
+import { stateTone } from "../format.ts";
+import { lineDisplayName, lineOf, plantLines } from "../state/lines.ts";
 import { rootCauseOf } from "../state/model.ts";
 import { useStore } from "../state/store.ts";
+import { useShownLine } from "../useShownLine.ts";
 import { StateBadge } from "./StateBadge.tsx";
 
 const NEXT_KEYS = new Set(["ArrowDown", "ArrowRight"]);
@@ -18,7 +20,8 @@ const PREV_KEYS = new Set(["ArrowUp", "ArrowLeft"]);
 
 export function MachineList() {
   const model = useModel();
-  const line = useStore(model.line);
+  const line = useShownLine();
+  const plant = useStore(model.line);
   const machines = useStore(model.machines);
   const lineView = useStore(model.lineView);
   const alerts = useStore(model.alerts);
@@ -62,7 +65,7 @@ export function MachineList() {
 
   return (
     <section className="line-strip machine-list" aria-label="Machines">
-      <h2 className="micro strip-title">{lineName(line.lineId)}</h2>
+      <h2 className="micro strip-title">{plantLines(plant).length > 0 && (line.lines ?? []).length > 1 ? "All lines" : lineDisplayName(line, line.lineId)}</h2>
       <ul
         role="listbox"
         aria-label="Machines (arrow keys to select)"
@@ -86,14 +89,16 @@ export function MachineList() {
           const n = alertCount.get(id) ?? 0;
           const nextId = ids[idx + 1];
           const buffer = nextId === undefined ? undefined : line.buffers.find((b) => b.from === id && b.to === nextId);
-          const flow = nextId === undefined ? null : bufferStatus(id, state, nextId, machines[nextId]?.state ?? null);
+          // a plant: the last machine of a line does not feed the first of the next one
+          const lineEnd = nextId !== undefined && lineOf(plant, id)?.lineId !== lineOf(plant, nextId)?.lineId;
+          const flow = nextId === undefined || lineEnd ? null : bufferStatus(id, state, nextId, machines[nextId]?.state ?? null);
           return (
             <li
               key={id}
               id={`machine-${id}`}
               role="option"
               aria-selected={selected === id}
-              className={selected === id ? "selected" : undefined}
+              className={[selected === id ? "selected" : "", lineEnd ? "line-end" : ""].join(" ").trim() || undefined}
               data-tone={stateTone(state)}
               onClick={() => {
                 model.select(id);

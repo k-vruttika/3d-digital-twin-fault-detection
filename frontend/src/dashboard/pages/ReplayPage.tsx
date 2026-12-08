@@ -9,7 +9,9 @@ import { HistoryPanel } from "../charts/HistoryPanel.tsx";
 import { ReplayButton } from "../components/ReplayBar.tsx";
 import { useModel, useServices } from "../context.ts";
 import { useStore } from "../state/store.ts";
+import { LineSelector } from "../shell/LineSelector.tsx";
 import { SubPills } from "../shell/SubPills.tsx";
+import { useShownLine } from "../useShownLine.ts";
 import { Timeline } from "../shell/Timeline.tsx";
 import { GlassCard } from "../ui/GlassCard.tsx";
 import { Page } from "./Page.tsx";
@@ -17,17 +19,18 @@ import { Page } from "./Page.tsx";
 export function ReplayPage() {
   const model = useModel();
   const { replay } = useServices();
-  const line = useStore(model.line);
+  const line = useShownLine();
   const selection = useStore(model.selection);
   const rs = useStore(replay.state);
   const order = line?.topology.order ?? [];
-  const shown = selection ?? order[0] ?? null;
+  const shown = selection !== null && order.includes(selection) ? selection : (order[0] ?? null);
   // the history chart follows the selection: start on the first machine when none is selected
   useEffect(() => {
     if (selection === null && shown !== null) model.select(shown);
   }, [model, selection, shown]);
   return (
     <Page testId="page-replay" className="page-fill">
+      <LineSelector />
       <SubPills
         id="replay"
         label="Machine"

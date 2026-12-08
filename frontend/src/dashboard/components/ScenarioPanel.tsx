@@ -9,12 +9,13 @@ import { ApiError } from "../../api/rest.ts";
 import type { ScenarioOptionsResponse, ScenarioRecord } from "../../api/types.ts";
 import { useCanAct, useModel, useRest } from "../context.ts";
 import { formatTime } from "../format.ts";
+import { useShownLine } from "../useShownLine.ts";
 import { useStore } from "../state/store.ts";
 
 export function ScenarioPanel() {
   const model = useModel();
   const rest = useRest();
-  const line = useStore(model.line);
+  const line = useShownLine();
   const selected = useStore(model.selection);
   const asOf = useStore(model.asOf);
   const { canAct, operator, why } = useCanAct();

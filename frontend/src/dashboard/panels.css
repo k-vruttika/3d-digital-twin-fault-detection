@@ -1049,3 +1049,21 @@ details.about li + li {
   justify-content: flex-end;
   margin-top: 16px;
 }
+
+/* ---------------------------------------------------------------- a plant of several lines (ADR 0033) */
+/* the line strip with all lines: a gap and a rule where one line ends and the next begins */
+.line-strip li.line-end {
+  margin-right: 10px;
+  padding-right: 10px;
+  border-right: 1px dashed var(--line);
+}
+
+/* the machine's line next to its name on the machine page */
+.line-chip {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--chip-ink);
+}

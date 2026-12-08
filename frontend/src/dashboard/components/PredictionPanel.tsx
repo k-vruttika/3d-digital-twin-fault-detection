@@ -9,7 +9,9 @@ import type { Prediction } from "../../api/types.ts";
 import { useModel } from "../context.ts";
 import { formatTime } from "../format.ts";
 import { classTone, confidenceText, gateView, inferenceOffText, predictionAt, topClass, ttfText } from "../state/predictions.ts";
+import { trainedOnText } from "../state/lines.ts";
 import { useStore } from "../state/store.ts";
+import { useShownLine } from "../useShownLine.ts";
 import { StateBadge } from "./StateBadge.tsx";
 
 const HORIZONS = [10, 30];
@@ -34,7 +36,11 @@ function useInferenceInfo() {
 /** Model versions and inference state, one line. */
 function InferenceLine() {
   const { info } = useInferenceInfo();
-  const mode = useStore(useModel().modeStore);
+  const model = useModel();
+  const mode = useStore(model.modeStore);
+  const line = useStore(model.line);
+  // a plant of several lines: which line the model learnt from, in plain words (ADR 0033)
+  const trained = trainedOnText(line, info?.trainedOnLine);
   if (info === null) {
     return <p className="small muted">Inference state not known yet (GET /predict has not answered).</p>;
   }
@@ -49,6 +55,7 @@ function InferenceLine() {
     <p className="small" data-testid="prediction-model">
       <span className={`badge ${info.state === "ready" ? "tone-ok" : "tone-warning"}`}>{info.state}</span>{" "}
       Model: <strong>{info.modelVersion ?? info.model ?? "–"}</strong>
+      {trained !== null && <span data-testid="prediction-trained-on"> · {trained}</span>}
       {mode === "replay" && <span className="muted"> · replay shows the stored predictions as they were</span>}
       {info.reason !== null && info.reason !== undefined && info.state !== "ready" && (
         <span className="error"> · {info.reason}</span>
@@ -215,7 +222,7 @@ function SelectedDetails({ id }: { id: string }) {
 
 export function PredictionPanel() {
   const model = useModel();
-  const line = useStore(model.line);
+  const line = useShownLine();
   const machines = useStore(model.machines);
   const predictions = useStore(model.predictions);
   const selection = useStore(model.selection);
@@ -300,6 +307,7 @@ export function PredictionSummary({ id }: { id: string }) {
   const machines = useStore(model.machines);
   const asOf = useStore(model.asOf);
   const mode = useStore(model.modeStore);
+  const line = useStore(model.line);
   const { inference, info } = useInferenceInfo();
   if (info !== null && !info.enabled) return <p className="small muted">Live inference is off.</p>;
   const primary = model.primaryHorizonS();
@@ -320,6 +328,12 @@ export function PredictionSummary({ id }: { id: string }) {
       <span className={`badge ${p.reliability === "OK" ? "tone-ok" : "tone-degraded"}`}>{p.reliability}</span>
       {p.alarm === true && <span className="badge pred tone-warning">alarm</span>}
       {p.anomalyFlag === true && <span className="badge kind-unusual">unusual</span>}
+      {trainedOnText(line, p.trainedOnLine) !== null && (
+        <span className="muted" data-testid="details-prediction-trained">
+          {" "}
+          · {trainedOnText(line, p.trainedOnLine)}
+        </span>
+      )}
     </p>
   );
 }

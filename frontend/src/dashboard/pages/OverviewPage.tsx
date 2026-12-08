@@ -7,7 +7,11 @@
 import { Maximize2 } from "lucide-react";
 
 import { useModel } from "../context.ts";
-import { useStore } from "../state/store.ts";
+import type { MachineState } from "../../api/types.ts";
+import { plantLines } from "../state/lines.ts";
+import { useStore, useStoreSelector } from "../state/store.ts";
+import { LineSelector } from "../shell/LineSelector.tsx";
+import { useShownLine } from "../useShownLine.ts";
 import { SubPills, type SubPill } from "../shell/SubPills.tsx";
 import { Timeline } from "../shell/Timeline.tsx";
 import { GlassCard } from "../ui/GlassCard.tsx";
@@ -22,10 +26,12 @@ const NO_DATA = new Set(["STALE", "OFFLINE"]);
 
 export function OverviewPage() {
   const model = useModel();
-  const line = useStore(model.line);
-  const machines = useStore(model.machines);
+  const line = useShownLine();
+  // the machines' states as one string: the page re-renders when a state changes, not per reading
+  const stateKey = useStoreSelector(model.machines, (ms) => (line?.topology.order ?? []).map((id) => ms[id]?.state ?? "").join("|"));
   const alerts = useStore(model.alerts);
   const selection = useStore(model.selection);
+  const plant = plantLines(useStore(model.line)).length > 0;
 
   if (line === null) {
     return (
@@ -35,7 +41,8 @@ export function OverviewPage() {
     );
   }
   const order = line.topology.order;
-  const states = Object.fromEntries(order.map((id) => [id, machines[id]?.state ?? null]));
+  const stateList = stateKey.split("|");
+  const states = Object.fromEntries(order.map((id, i) => [id, (stateList[i] ?? "") === "" ? null : (stateList[i] as MachineState)]));
   const focus = selection !== null && order.includes(selection) ? selection : (focusMachine(order, states, alerts.values()) ?? order[0] ?? "");
 
   // "All machines" lets the focus follow the machine that needs attention; a machine pill pins it
@@ -51,7 +58,7 @@ export function OverviewPage() {
       testId: "sub-all",
     },
     ...order.map((id) => {
-      const st = machines[id]?.state ?? null;
+      const st = states[id] ?? null;
       return {
         key: id,
         label: id,
@@ -69,6 +76,7 @@ export function OverviewPage() {
   return (
     <Page testId="page-overview">
       <TopRow focus={focus} line={line} />
+      <LineSelector />
       <SubPills id="overview" label="Focus machine" items={pills} />
       <div className="grid grid-overview">
         <GlassCard
@@ -78,7 +86,7 @@ export function OverviewPage() {
           className="twin-card"
           testId="twin-card"
         >
-          <TwinPreview line={line} focus={focus} onSelect={(id) => { model.select(id); }} />
+          <TwinPreview line={line} focus={focus} plant={plant && line.lines?.length !== 1} onSelect={(id) => { model.select(id); }} />
         </GlassCard>
         <PredictionCard focus={focus} />
         <AlertsCard />

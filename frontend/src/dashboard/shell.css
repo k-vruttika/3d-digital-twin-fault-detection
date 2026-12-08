@@ -1742,3 +1742,21 @@ html[data-graphics="lite"] .idcard:hover,
 html[data-graphics="lite"] a.alert-row:hover {
   transform: none;
 }
+
+/* ---------------------------------------------------------------- a plant of several lines (ADR 0033) */
+/* which line the model learnt from, in plain words, under the prediction */
+.pred-trained {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* the line's name tag on a row of the Overview preview ("Line 2 · 4/4 running") */
+.svg-tag-line text {
+  font-weight: 600;
+}
+
+.card-line {
+  margin-top: 2px;
+  color: var(--muted);
+}

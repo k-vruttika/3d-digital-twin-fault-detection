@@ -7,17 +7,21 @@ import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
+import type { LineResponse } from "../../api/types.ts";
 import { useModel } from "../context.ts";
+import { lineDisplayName, plantLines } from "../state/lines.ts";
 import { useStore } from "../state/store.ts";
 import { EASE_OUT, SLIDE } from "../ui/motion.ts";
 import { MORE, NAV, navKeyOf } from "./nav.ts";
 import { StatusButton } from "./StatusButton.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 
-function lineLabel(lineId: string | undefined): string | null {
-  if (lineId === undefined) return null;
-  const m = /^line[-_ ]?(\d+)$/i.exec(lineId);
-  return m === null ? lineId.toUpperCase() : `LINE ${m[1] ?? ""}`;
+/** "LINE 1"; a plant of several lines: the shown line, or "3 LINES" for all of them (ADR 0033). */
+function lineLabel(line: LineResponse | null, filter: string | null): string | null {
+  if (line === null) return null;
+  const groups = plantLines(line);
+  if (groups.length > 0) return filter === null ? `${String(groups.length)} LINES` : lineDisplayName(line, filter).toUpperCase();
+  return lineDisplayName(line, line.lineId).toUpperCase();
 }
 
 function MoreMenu({ active }: { active: boolean }) {
@@ -89,6 +93,8 @@ function MoreMenu({ active }: { active: boolean }) {
 export function TopNav() {
   const model = useModel();
   const line = useStore(model.line);
+  const filter = useStore(model.lineFilter);
+  const label = lineLabel(line, filter);
   const location = useLocation();
   const key = navKeyOf(location.pathname);
   return (
@@ -98,7 +104,7 @@ export function TopNav() {
         <div className="brand">
           <h1>LineTwin</h1>
           <small className="mono">
-            3D digital twin{lineLabel(line?.lineId) === null ? "" : ` · ${lineLabel(line?.lineId) ?? ""}`}
+            3D digital twin{label === null ? "" : ` · ${label}`}
           </small>
         </div>
       </div>

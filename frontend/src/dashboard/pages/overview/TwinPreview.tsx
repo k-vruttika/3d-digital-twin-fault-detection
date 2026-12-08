@@ -4,6 +4,9 @@
  * inspection gantry; stack lights show each machine's state), joined by a slowly moving dotted flow line, with a live tag per machine (state, or "predicted WARNING" when
  * the model expects trouble before the state shows it). The focus machine's tag uses the accent and
  * a status ring marks it while something is wrong. The real 3D twin is on the Live Twin page.
+ * A plant of several lines with "All lines" (ADR 0033) shows one row per line with the line's name
+ * and how many machines run (click: show that line); only the focus machine and machines that need
+ * attention get a tag there, so twelve tags do not bury the models.
  */
 import type { KeyboardEvent } from "react";
 
@@ -15,7 +18,7 @@ import { useStore } from "../../state/store.ts";
 import { toneOfState } from "../../shell/nav.ts";
 import type { StatusTone } from "../../ui/Tag.tsx";
 import { MachineModel } from "./isoModels.tsx";
-import { CHAR_PX, H, modelTop, placeMachines, TAG_H, W } from "./twinLayout.ts";
+import { CHAR_PX, H, modelTop, placeMachines, placePlant, TAG_H, W, type PlantRow } from "./twinLayout.ts";
 
 interface TagInfo {
   id: string;
@@ -29,7 +32,7 @@ interface TagInfo {
 
 const NORMAL_STATES: (MachineState | null)[] = ["RUNNING", "IDLE"];
 
-export function TwinPreview({ line, focus, onSelect }: { line: LineResponse; focus: string; onSelect: (id: string) => void }) {
+export function TwinPreview({ line, focus, plant = false, onSelect }: { line: LineResponse; focus: string; plant?: boolean; onSelect: (id: string) => void }) {
   const model = useModel();
   const machines = useStore(model.machines);
   const predictions = useStore(model.predictions);
@@ -38,7 +41,8 @@ export function TwinPreview({ line, focus, onSelect }: { line: LineResponse; foc
   const asOf = useStore(model.asOf);
   // belts, scan beams and the flow line stop animating while the preview is scrolled out of view
   const stage = usePauseOffscreen<HTMLDivElement>();
-  const placed = placeMachines(line);
+  const layout = plant ? placePlant(line) : { placed: placeMachines(line), rows: [] as PlantRow[] };
+  const placed = layout.placed;
   const primary = model.primaryHorizonS();
   const staleMs = model.predictionStaleMs();
 
@@ -57,6 +61,8 @@ export function TwinPreview({ line, focus, onSelect }: { line: LineResponse; foc
   // tags above their boxes; one that would overlap its left neighbour moves up a row
   const tags: TagInfo[] = [];
   for (const r of raw) {
+    // a plant: tags only where they matter (focus, not running normally, trouble predicted)
+    if (plant && r.m.id !== focus && !r.ahead && NORMAL_STATES.includes(r.state)) continue;
     const w = 26 + r.text.length * CHAR_PX;
     const x = Math.min(W - 8 - w, Math.max(8, r.m.cx - w / 2));
     let y = r.m.by - r.top - r.m.hd - 34 - (r.m.id === focus ? 30 : 0);
@@ -67,15 +73,33 @@ export function TwinPreview({ line, focus, onSelect }: { line: LineResponse; foc
   const focusInfo = raw.find((r) => r.m.id === focus);
   const ringTone: StatusTone | null =
     focusInfo === undefined ? null : focusInfo.ahead || focusInfo.tone === "warn" || focusInfo.tone === "fault" ? focusInfo.tone : null;
-  const first = placed[0];
-  const last = placed.at(-1);
   // material flow: in along the first machine's belt axis, through every footprint, out past the last
-  const diagonal = first !== undefined && last !== undefined && last.by - first.by > 1;
-  const lead = (m: (typeof placed)[number], dir: number): string => `${(m.cx + dir * m.hw).toFixed(1)} ${(m.by + (diagonal ? dir * m.hd : 0)).toFixed(1)}`;
-  const flow =
-    first === undefined || last === undefined
-      ? ""
-      : `M ${lead(first, -1)} ` + placed.map((m) => `L ${m.cx.toFixed(1)} ${m.by.toFixed(1)}`).join(" ") + ` L ${lead(last, 1)}`;
+  // (a plant: one flow line per production line; the lines are not linked)
+  const flowOf = (row: typeof placed): string => {
+    const first = row[0];
+    const last = row.at(-1);
+    if (first === undefined || last === undefined) return "";
+    const diagonal = last.by - first.by > 1;
+    const lead = (m: (typeof placed)[number], dir: number): string => `${(m.cx + dir * m.hw).toFixed(1)} ${(m.by + (diagonal ? dir * m.hd : 0)).toFixed(1)}`;
+    return `M ${lead(first, -1)} ` + row.map((m) => `L ${m.cx.toFixed(1)} ${m.by.toFixed(1)}`).join(" ") + ` L ${lead(last, 1)}`;
+  };
+  const flow = plant ? layout.rows.map((r) => flowOf(placed.filter((m) => r.machineIds.includes(m.id)))).join(" ") : flowOf(placed);
+  const rowTags = layout.rows.map((r) => {
+    const running = r.machineIds.filter((id) => machines[id]?.state === "RUNNING").length;
+    const text = `${r.name} · ${String(running)}/${String(r.machineIds.length)} running`;
+    const tone: StatusTone = r.machineIds.some((id) => toneOfState(machines[id]?.state ?? null) === "fault")
+      ? "fault"
+      : r.machineIds.some((id) => toneOfState(machines[id]?.state ?? null) === "warn")
+        ? "warn"
+        : running === r.machineIds.length
+          ? "ok"
+          : "idle";
+    const w = 26 + text.length * CHAR_PX;
+    // to the left of the row, level with its belts (machine tags go above the models, so they never meet)
+    const own = placed.filter((m) => r.machineIds.includes(m.id));
+    const ground = own.length === 0 ? r.y : own.reduce((s, m) => s + m.by, 0) / own.length;
+    return { ...r, text, tone, w, tx: Math.max(8, r.x - w - 14), ty: ground - TAG_H / 2 };
+  });
 
   const onKey = (id: string) => (e: KeyboardEvent): void => {
     if (e.key === "Enter" || e.key === " ") {
@@ -112,6 +136,33 @@ export function TwinPreview({ line, focus, onSelect }: { line: LineResponse; foc
             onKeyDown={onKey(m.id)}
           >
             <MachineModel m={m} kind={m.kind} tone={toneOfState(machines[m.id]?.state ?? null)} running={machines[m.id]?.state === "RUNNING"} />
+          </g>
+        ))}
+        {rowTags.map((r) => (
+          <g
+            key={r.lineId}
+            role="button"
+            tabIndex={0}
+            aria-label={`Show ${r.name}`}
+            className="svg-tag svg-tag-line"
+            data-tone={r.tone}
+            transform={`translate(${r.tx.toFixed(1)} ${r.ty.toFixed(1)})`}
+            onClick={() => {
+              model.selectLine(r.lineId);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                model.selectLine(r.lineId);
+              }
+            }}
+            data-testid={`twin-line-${r.lineId}`}
+          >
+            <rect width={r.w} height={TAG_H} rx={TAG_H / 2} />
+            <circle cx={13} cy={TAG_H / 2} r={3.5} />
+            <text x={22} y={TAG_H / 2 + 4}>
+              {r.text}
+            </text>
           </g>
         ))}
         {tags.map((t) => (

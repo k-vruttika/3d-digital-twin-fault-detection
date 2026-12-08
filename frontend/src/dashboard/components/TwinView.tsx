@@ -35,9 +35,17 @@ export function TwinView() {
         engine.setDecor?.(decorStore.get());
         engine.setTheme(ENGINE_THEME[themeStore.get()]);
         const detach = model.attachEngine(engine);
-        const off = engine.on("select", ({ machineId }) => {
+        const offSelect = engine.on("select", ({ machineId }) => {
           model.select(machineId);
         });
+        // a line plaque clicked in a plant: the whole dashboard follows that line (the camera already flies)
+        const offLine = engine.onLine?.(({ lineId }) => {
+          model.selectLine(lineId);
+        });
+        const off = (): void => {
+          offSelect();
+          offLine?.();
+        };
         const hook = window as unknown as { __linetwin?: { model: unknown; engine: unknown } };
         if (import.meta.env.DEV) hook.__linetwin = { model, engine };
         cleanup = () => {
