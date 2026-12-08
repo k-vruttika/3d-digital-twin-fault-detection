@@ -11,6 +11,7 @@ from pathlib import Path
 from twin_backend.adapters.base import AdapterError, SourceAdapter
 from twin_backend.clock import Clock
 from twin_common.config.line import LineConfig
+from twin_common.config.plant import PlantConfig
 from twin_common.config.sources import FieldMapping, SourcesConfig
 from twin_common.enums import AdapterKind
 
@@ -32,7 +33,9 @@ def build_adapter(
     *,
     root: Path,
     clock: Clock,
+    plant: PlantConfig | None = None,
 ) -> SourceAdapter:
+    """``plant`` groups the line's machines by production line (ADR 0033; None = one line)."""
     try:
         sources.require(kind)
     except ValueError as exc:
@@ -64,6 +67,7 @@ def build_adapter(
             reconnect=sources.reconnect,
             command_timeout_s=sources.command_timeout_s,
             clock=clock,
+            plant=plant,
         )
     else:
         from twin_backend.adapters.opcua import OpcUaAdapter
@@ -75,6 +79,7 @@ def build_adapter(
             reconnect=sources.reconnect,
             command_timeout_s=sources.command_timeout_s,
             clock=clock,
+            plant=plant,
         )
     if sources.chaos.enabled:
         from twin_backend.adapters.chaos import ChaosAdapter

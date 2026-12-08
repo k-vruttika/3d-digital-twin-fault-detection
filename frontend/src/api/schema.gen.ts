@@ -884,6 +884,13 @@ export interface components {
             model?: string | null;
             /** Modelversion */
             modelVersion?: string | null;
+            /**
+             * Nomodel
+             * @description machines the models do not fit (no predictions) -> why
+             */
+            noModel?: {
+                [key: string]: string;
+            };
             /** Predictionstales */
             predictionStaleS?: number | null;
             /** Primaryhorizons */
@@ -898,6 +905,11 @@ export interface components {
              */
             state: "off" | "starting" | "ready" | "restarting" | "failed" | "stopped";
             supervised?: components["schemas"]["BundleInfoModel"] | null;
+            /**
+             * Trainedonline
+             * @description a plant of several lines (ADR 0033): line the models were trained on
+             */
+            trainedOnLine?: string | null;
             /** Windows */
             windowS?: number | null;
         };
@@ -956,6 +968,23 @@ export interface components {
             /** To */
             to: string;
         };
+        /** LineGroupModel */
+        LineGroupModel: {
+            /** Lineid */
+            lineId: string;
+            /**
+             * Machineids
+             * @description in material-flow order
+             */
+            machineIds: string[];
+            /** Name */
+            name: string;
+            /**
+             * Note
+             * @description why this line shows no data, e.g. the OPC UA source serves line 1 only
+             */
+            note?: string | null;
+        };
         /** LineMachineModel */
         LineMachineModel: {
             /** Id */
@@ -963,6 +992,11 @@ export interface components {
             kind: components["schemas"]["MachineKind"];
             /** @description placement override; null = automatic layout */
             layout?: components["schemas"]["MachineLayoutModel"] | null;
+            /**
+             * Lineid
+             * @description production line (ADR 0033)
+             */
+            lineId?: string | null;
             /** Name */
             name: string;
             /** Parts */
@@ -981,8 +1015,16 @@ export interface components {
         LineResponse: {
             /** Buffers */
             buffers: components["schemas"]["LineBufferModel"][];
-            /** Lineid */
+            /**
+             * Lineid
+             * @description the line, or the plant id for several lines (ADR 0033)
+             */
             lineId: string;
+            /**
+             * Lines
+             * @description the production lines and their machines (one entry for a one-line run)
+             */
+            lines?: components["schemas"]["LineGroupModel"][];
             /** Machines */
             machines: components["schemas"]["LineMachineModel"][];
             /** Sensors */
@@ -1215,6 +1257,11 @@ export interface components {
                 [key: string]: number;
             };
             reliability: components["schemas"]["Reliability"];
+            /**
+             * Trainedonline
+             * @description line whose data the model was trained on; a machine of another line gets the same model applied outside the line it was trained on
+             */
+            trainedOnLine?: string | null;
             /**
              * Ts
              * Format: date-time

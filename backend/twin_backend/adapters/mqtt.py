@@ -26,11 +26,12 @@ from twin_backend.adapters.base import BaseAdapter, scenario_ack
 from twin_backend.clock import Clock
 from twin_common.aio import require_selector_loop
 from twin_common.config.line import LineConfig
+from twin_common.config.plant import PlantConfig
 from twin_common.config.sources import MqttSourceConfig, ReconnectConfig
 from twin_common.contracts import Command, CommandAck, ScenarioAck, ScenarioRequest
 from twin_common.enums import AckStatus, AdapterKind, Capability
 from twin_common.logging import get_logger
-from twin_common.topics import cmd_topic, scenario_ack_topic, scenario_topic
+from twin_common.topics import cmd_topic, plant_topic_prefixes, scenario_ack_topic, scenario_topic
 
 log = get_logger(__name__)
 
@@ -60,18 +61,33 @@ class MqttAdapter(BaseAdapter):
         reconnect: ReconnectConfig,
         command_timeout_s: float,
         clock: Clock,
+        plant: PlantConfig | None = None,
     ) -> None:
         super().__init__(clock, reconnect)
         self.cfg = cfg
         self.machine_ids = {m.id for m in line.machines}
         self.command_timeout_s = command_timeout_s
-        prefix = cfg.topic_prefix.rstrip("/")
-        self.telemetry_filter = f"{prefix}/+/telemetry"
-        self.ack_filter = f"{prefix}/+/cmd/ack"
-        self.scenario_ack = scenario_ack_topic(prefix)
+        # one prefix per line of a plant (ADR 0033); one line keeps the configured prefix
+        groups = (
+            [(pl.line_id, [m.id for m in pl.line.machines]) for pl in plant.lines]
+            if plant is not None
+            else [(line.line_id, [m.id for m in line.machines])]
+        )
+        self.prefixes = plant_topic_prefixes(cfg.topic_prefix, [g for g, _ in groups])
+        self._machine_prefix = {m: self.prefixes[g] for g, ids in groups for m in ids}
+        bases = [p.rstrip("/") for p in self.prefixes.values()]
+        self.telemetry_filters = [f"{b}/+/telemetry" for b in bases]
+        self.ack_filters = [f"{b}/+/cmd/ack" for b in bases]
+        self.scenario_acks = [scenario_ack_topic(b) for b in bases]
         self._client: aiomqtt.Client | None = None
         self._pending: dict[str, asyncio.Future[CommandAck]] = {}
         self._pending_scenarios: dict[str, asyncio.Future[ScenarioAck]] = {}
+
+    def prefix_of(self, machine_id: str | None) -> str:
+        """A machine's line prefix; the configured one for none (a scenario file) or unknown."""
+        if machine_id is None:
+            return self.cfg.topic_prefix
+        return self._machine_prefix.get(machine_id, self.cfg.topic_prefix)
 
     async def _prepare(self) -> None:
         require_selector_loop("MQTT adapter (aiomqtt)")
@@ -93,9 +109,10 @@ class MqttAdapter(BaseAdapter):
         while not self._stopping:
             try:
                 async with self._make_client() as client:
-                    await client.subscribe(self.telemetry_filter, self.cfg.qos)
-                    await client.subscribe(self.ack_filter, CMD_QOS)
-                    await client.subscribe(self.scenario_ack, CMD_QOS)
+                    for f in self.telemetry_filters:
+                        await client.subscribe(f, self.cfg.qos)
+                    for f in [*self.ack_filters, *self.scenario_acks]:
+                        await client.subscribe(f, CMD_QOS)
                     self._client = client
                     self._mark_connected()
                     log.info("mqtt.connected", host=self.cfg.host, port=self.cfg.port)
@@ -112,10 +129,10 @@ class MqttAdapter(BaseAdapter):
         if not isinstance(payload, bytes | str):
             payload = b"" if payload is None else str(payload)
         topic = message.topic.value
-        if message.topic.matches(self.ack_filter):
+        if any(message.topic.matches(f) for f in self.ack_filters):
             self._resolve_ack(payload)
             return
-        if message.topic.matches(self.scenario_ack):
+        if any(message.topic.matches(f) for f in self.scenario_acks):
             self._resolve_scenario_ack(payload)
             return
         await self._emit(
@@ -152,7 +169,7 @@ class MqttAdapter(BaseAdapter):
         self._pending_scenarios[req.request_id] = fut
         try:
             await client.publish(
-                scenario_topic(self.cfg.topic_prefix), req.model_dump_json(), qos=CMD_QOS
+                scenario_topic(self.prefix_of(req.machine_id)), req.model_dump_json(), qos=CMD_QOS
             )
             return await asyncio.wait_for(fut, timeout=self.command_timeout_s)
         except TimeoutError:
@@ -177,7 +194,7 @@ class MqttAdapter(BaseAdapter):
         self._pending[cmd.command_id] = fut
         try:
             await client.publish(
-                cmd_topic(cmd.machine_id, self.cfg.topic_prefix),
+                cmd_topic(cmd.machine_id, self.prefix_of(cmd.machine_id)),
                 cmd.model_dump_json(),
                 qos=CMD_QOS,
             )

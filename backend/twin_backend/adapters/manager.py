@@ -26,6 +26,7 @@ from twin_backend.ingest.metrics import IngestMetrics
 from twin_backend.ingest.pipeline import IngestPipeline
 from twin_backend.ingest.quarantine import BusQuarantine, QuarantineSink, build_quarantine
 from twin_common.config.line import LineConfig
+from twin_common.config.plant import PlantConfig
 from twin_common.config.sources import SourcesConfig
 from twin_common.contracts import Command, CommandAck, ScenarioAck, ScenarioRequest
 from twin_common.enums import AckStatus, AdapterKind, AdapterStatus, Capability
@@ -54,9 +55,11 @@ class SourceManager:
         factory: AdapterFactory = build_adapter,
         run_ticker: bool = True,
         storage: StorageService | None = None,
+        plant: PlantConfig | None = None,
     ) -> None:
         self.sources = sources
         self.line = line
+        self.plant = plant  # the lines of a plant (ADR 0033); None = one line
         self.bus = bus
         self.root = root
         self.clock: Clock = clock if clock is not None else SystemClock()
@@ -153,7 +156,9 @@ class SourceManager:
             log.info("sources.switched", old=old.value if old else None, new=kind.value)
 
     def _build(self, kind: AdapterKind, sources: SourcesConfig) -> SourceAdapter:
-        return self._factory(kind, sources, self.line, root=self.root, clock=self.clock)
+        return self._factory(
+            kind, sources, self.line, root=self.root, clock=self.clock, plant=self.plant
+        )
 
     def _attach(self, adapter: SourceAdapter) -> None:
         self._adapter = adapter

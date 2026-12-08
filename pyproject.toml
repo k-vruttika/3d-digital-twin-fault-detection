@@ -97,6 +97,31 @@ parallel = [
     { cmd = "npm --prefix frontend run dev" },
 ]
 
+[tool.poe.tasks.plant-replay]
+help = "Replay file of the three-line plant (ADR 0033, config/plant.yaml): 1800 s of the quick scenario -> data/sim_plant/plant.jsonl"
+cmd = "python -m twin_sim plant-replay --line config/plant.yaml --scenario config/scenarios/quick.yaml --out data/sim_plant/plant.jsonl"
+
+[tool.poe.tasks.minimal-plant]
+help = "Minimal mode with the three-line plant: writes the replay file, then serves it on SQLite (own store file); no Docker, broker or ML"
+sequence = [
+    { ref = "plant-replay" },
+    { cmd = "python -m twin_backend serve --mode minimal --line plant.yaml --file data/sim_plant/plant.jsonl --sqlite-path data/store/linetwin_plant.sqlite" },
+]
+
+[tool.poe.tasks.dev-plant]
+help = "Like dev, with the three-line plant (config/plant.yaml); run `up` first; extra args pass through"
+cmd = "python -m twin_backend.devstack --line plant.yaml"
+
+[tool.poe.tasks.demo-plant]
+help = "Like demo, with the three-line plant: services, mock simulator + backend with live inference on all three lines, dashboard on http://127.0.0.1:5173 (Ctrl+C stops it)"
+sequence = [{ ref = "up" }, { ref = "_demo-plant-run" }]
+
+[tool.poe.tasks._demo-plant-run]
+parallel = [
+    { cmd = "python -m twin_backend.devstack --source mock --inference --line plant.yaml" },
+    { cmd = "npm --prefix frontend run dev" },
+]
+
 [tool.poe.tasks.api-docs]
 help = "Regenerate docs/api.md, frontend/src/api/openapi.json + schema.gen.ts and the line fixtures from the API"
 sequence = [

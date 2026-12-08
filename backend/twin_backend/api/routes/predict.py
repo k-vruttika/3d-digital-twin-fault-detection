@@ -73,6 +73,8 @@ def inference_info(ctx: Any) -> InferenceInfoModel:
         prediction_stale_s=svc.cfg.prediction_stale_s,
         supervised=bundle_model(info.bundles.get("supervised")),
         anomaly=bundle_model(info.bundles.get("anomaly")),
+        trained_on_line=svc.coverage.trained_on_line,
+        no_model=dict(svc.coverage.no_model),
     )
 
 
@@ -89,6 +91,8 @@ async def predict(ctx: Ctx, _: Viewer, machines: Machines = None) -> PredictResp
     if svc is not None:
         state = ctx.runtime.engine.snapshot()
         for m in ids:
+            if m in svc.coverage.no_model:
+                continue  # no model fits this machine (ADR 0033): listed in inference.noModel
             out[m] = MachinePredictionModel(
                 gate=MachineGateModel(**svc.machine_status(m)),
                 predictions=dict(state.predictions.get(m, {})),

@@ -313,3 +313,45 @@ async def test_a_worker_without_a_drift_reference_changes_nothing(svc: Any) -> N
     alerts = await feed(svc, ("predict", out(NORMAL)))
     assert [a for a in alerts if a.kind == "model_drift"] == []
     assert {p.reliability for p in drain_predictions(svc)} == {Reliability.OK}
+
+
+# ------------------------------------------------------------------ a plant (ADR 0033)
+async def plant_svc() -> Any:
+    from twin_common.config import load_plant_config
+
+    plant = load_plant_config(CONFIG / "plant.yaml")
+    bus = InMemoryEventBus(10_000)
+    clock = FakeClock(T0, auto_advance=True)
+    engine = TwinEngine(plant.merged, load_engine_config(CONFIG / "engine.yaml"), bus, clock)
+    cfg = load_inference_config(CONFIG / "inference.yaml")
+    s: Any = InferenceService(
+        cfg,
+        plant.merged,
+        bus,
+        engine,
+        clock,
+        ROOT,
+        registry=CollectorRegistry(),
+        pool=cast(WorkerPool, FakePool()),
+        plant=plant,
+    )
+    assert await s._start_pool("starting")
+    s.preds = bus.subscribe(Topic.PREDICTIONS)
+    s.alerts_sub = bus.subscribe(Topic.ALERTS)
+    s.seq = 0
+    return s
+
+
+async def test_one_line_predictions_have_no_training_line_label(svc: Any) -> None:
+    await feed(svc, ("predict", out(NORMAL)))
+    assert all(p.trained_on_line is None for p in drain_predictions(svc))
+
+
+async def test_plant_predictions_say_which_line_the_model_was_trained_on() -> None:
+    s = await plant_svc()
+    assert len(s.machine_ids) == 12  # every line's machines match line 1's: all scored
+    assert s.coverage.no_model == {}
+    await feed(s, ("predict", out(NORMAL)))
+    preds = drain_predictions(s)
+    assert preds
+    assert all(p.trained_on_line == "line1" for p in preds)

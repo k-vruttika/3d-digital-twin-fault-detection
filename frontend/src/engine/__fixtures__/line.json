@@ -20,11 +20,25 @@
     }
   ],
   "lineId": "line1",
+  "lines": [
+    {
+      "lineId": "line1",
+      "machineIds": [
+        "CNV-01",
+        "CNC-01",
+        "INSP-01",
+        "CNV-02"
+      ],
+      "name": "line1",
+      "note": null
+    }
+  ],
   "machines": [
     {
       "id": "CNV-01",
       "kind": "CONVEYOR",
       "layout": null,
+      "lineId": "line1",
       "name": "Infeed conveyor",
       "parts": [
         "belt",
@@ -50,6 +64,7 @@
       "id": "CNC-01",
       "kind": "CNC",
       "layout": null,
+      "lineId": "line1",
       "name": "CNC machining station",
       "parts": [
         "spindle",
@@ -75,6 +90,7 @@
       "id": "INSP-01",
       "kind": "INSPECTION",
       "layout": null,
+      "lineId": "line1",
       "name": "Inspection station",
       "parts": [
         "indexer",
@@ -100,6 +116,7 @@
       "id": "CNV-02",
       "kind": "CONVEYOR",
       "layout": null,
+      "lineId": "line1",
       "name": "Outfeed conveyor",
       "parts": [
         "belt",

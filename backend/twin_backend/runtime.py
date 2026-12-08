@@ -33,12 +33,13 @@ from twin_common.config import (
     load_api_config,
     load_commands_config,
     load_engine_config,
-    load_line_config,
+    load_plant_config,
     load_sources_config,
     load_storage_config,
 )
 from twin_common.config.inference import InferenceConfig, load_inference_config
 from twin_common.config.loader import ConfigError
+from twin_common.config.plant import PlantConfig
 from twin_common.config.settings import TwinSettings
 from twin_common.config.whatif import WhatIfConfig, load_whatif_config
 
@@ -70,6 +71,12 @@ class Runtime:
     inference: InferenceService | None = None
     # Phase 11 Part C: what-if projections (None without config/whatif.yaml)
     whatif: WhatIfService | None = None
+    # the production lines (ADR 0033); a one-line run is a plant of one line
+    plant: PlantConfig | None = None
+
+    @property
+    def plant_cfg(self) -> PlantConfig:
+        return self.plant if self.plant is not None else PlantConfig.single(self.line)
 
     async def start(self) -> None:
         """Storage, then the source, then the engine (after restoring its alerts).
@@ -110,6 +117,7 @@ def build_runtime(
     root: Path | None = None,
     clock: Clock | None = None,
     line: LineConfig | None = None,
+    plant: PlantConfig | None = None,
     sources: SourcesConfig | None = None,
     storage_cfg: StorageConfig | None = None,
     engine_cfg: EngineConfig | None = None,
@@ -124,7 +132,12 @@ def build_runtime(
     config_dir = (
         settings.config_dir if settings.config_dir.is_absolute() else root / settings.config_dir
     )
-    line = line if line is not None else load_line_config(config_dir / settings.line_file)
+    if line is None:
+        # a plant file (ADR 0033) or a line file, which is a plant of one line
+        plant = plant if plant is not None else load_plant_config(config_dir / settings.line_file)
+        line = plant.merged
+    elif plant is None:
+        plant = PlantConfig.single(line)
     sources = sources if sources is not None else load_sources_config(config_dir / "sources.yaml")
     storage_cfg = (
         storage_cfg if storage_cfg is not None else load_storage_config(config_dir / "storage.yaml")
@@ -160,7 +173,7 @@ def build_runtime(
         else None
     )
     manager = SourceManager(
-        sources, line, bus, root=root, clock=clock, metrics=metrics, storage=storage
+        sources, line, bus, root=root, clock=clock, metrics=metrics, storage=storage, plant=plant
     )
     engine = TwinEngine(
         line,
@@ -178,7 +191,7 @@ def build_runtime(
         from twin_backend.inference.service import InferenceService  # no ML import (ADR 0030)
 
         inference = InferenceService(
-            inference_cfg, line, bus, engine, clock, root, registry=metrics.registry
+            inference_cfg, line, bus, engine, clock, root, registry=metrics.registry, plant=plant
         )
     whatif = None
     if whatif_cfg is not None:
@@ -207,4 +220,5 @@ def build_runtime(
         inference_cfg,
         inference,
         whatif,
+        plant,
     )

@@ -140,6 +140,7 @@ class LineMachineModel(StateModel):
     layout: MachineLayoutModel | None = Field(
         default=None, description="placement override; null = automatic layout"
     )
+    line_id: str | None = Field(default=None, description="production line (ADR 0033)")
 
 
 class LineBufferModel(StateModel):
@@ -155,12 +156,26 @@ class TopologyModel(StateModel):
     downstream: dict[str, str | None] = Field(description="machine -> receiver; null = SINK")
 
 
-class LineResponse(StateModel):
+class LineGroupModel(StateModel):
     line_id: str
+    name: str
+    machine_ids: list[str] = Field(description="in material-flow order")
+    note: str | None = Field(
+        default=None,
+        description="why this line shows no data, e.g. the OPC UA source serves line 1 only",
+    )
+
+
+class LineResponse(StateModel):
+    line_id: str = Field(description="the line, or the plant id for several lines (ADR 0033)")
     sensors: dict[str, SensorSpecModel]
     machines: list[LineMachineModel]
     buffers: list[LineBufferModel]
     topology: TopologyModel
+    lines: list[LineGroupModel] = Field(
+        default_factory=list,
+        description="the production lines and their machines (one entry for a one-line run)",
+    )
 
 
 # ---------------------------------------------------------------- Phase 6 (dashboard)
@@ -300,6 +315,14 @@ class InferenceInfoModel(StateModel):
     prediction_stale_s: float | None = None
     supervised: BundleInfoModel | None = None
     anomaly: BundleInfoModel | None = None
+    trained_on_line: str | None = Field(
+        default=None,
+        description="a plant of several lines (ADR 0033): line the models were trained on",
+    )
+    no_model: dict[str, str] = Field(
+        default_factory=dict,
+        description="machines the models do not fit (no predictions) -> why",
+    )
 
 
 class MachineGateModel(StateModel):

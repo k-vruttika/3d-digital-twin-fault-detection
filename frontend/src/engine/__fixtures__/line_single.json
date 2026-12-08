@@ -1,11 +1,22 @@
 {
   "buffers": [],
   "lineId": "line1_single",
+  "lines": [
+    {
+      "lineId": "line1_single",
+      "machineIds": [
+        "CNV-01"
+      ],
+      "name": "line1_single",
+      "note": null
+    }
+  ],
   "machines": [
     {
       "id": "CNV-01",
       "kind": "CONVEYOR",
       "layout": null,
+      "lineId": "line1_single",
       "name": "Infeed conveyor",
       "parts": [
         "belt",

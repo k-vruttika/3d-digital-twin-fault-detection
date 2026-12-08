@@ -31,6 +31,7 @@ from asyncua.ua.uaerrors import UaError
 from twin_backend.adapters.base import BaseAdapter, scenario_ack
 from twin_backend.clock import Clock
 from twin_common.config.line import LineConfig
+from twin_common.config.plant import PlantConfig
 from twin_common.config.sources import OpcUaSourceConfig, ReconnectConfig
 from twin_common.contracts import Command, CommandAck, ScenarioAck, ScenarioRequest
 from twin_common.enums import AckStatus, AdapterKind, Capability
@@ -43,6 +44,10 @@ from twin_common.opcua_names import (
 )
 
 log = get_logger(__name__)
+
+UNSERVED_REASON = (
+    "the OPC UA source serves line 1 only (ADR 0033); use the mock or MQTT source for lines 2 and 3"
+)
 
 _PAYLOAD_FIELDS = frozenset(FIELD_BROWSE_NAMES.values())
 _TRANSPORT_ERRORS = (OSError, TimeoutError, ConnectionError, UaError)
@@ -66,11 +71,23 @@ class OpcUaAdapter(BaseAdapter):
         reconnect: ReconnectConfig,
         command_timeout_s: float,
         clock: Clock,
+        plant: PlantConfig | None = None,
     ) -> None:
         super().__init__(clock, reconnect)
         self.cfg = cfg
-        self.line_id = line.line_id
-        self.machine_ids = [m.id for m in line.machines]
+        # OPC UA serves the first line of a plant only (ADR 0033); the others are not read here
+        served = plant.lines[0].line if plant is not None else line
+        self.line_id = served.line_id
+        self.machine_ids = [m.id for m in served.machines]
+        self.unserved_lines = [pl.line_id for pl in plant.lines[1:]] if plant is not None else []
+        if self.unserved_lines:
+            log.warning(
+                "opcua.first_line_only",
+                served=self.line_id,
+                not_served=self.unserved_lines,
+                message="the OPC UA source serves line 1 only; use the mock or MQTT source "
+                "to see lines 2 and 3",
+            )
         self.command_timeout_s = command_timeout_s
         self._client: Client | None = None
         self._machines: dict[str, Node] = {}
@@ -143,6 +160,8 @@ class OpcUaAdapter(BaseAdapter):
         )
 
     async def send_command(self, cmd: Command) -> CommandAck:
+        if cmd.machine_id not in self.machine_ids and self.unserved_lines:
+            return self._ack(cmd, AckStatus.REJECTED, UNSERVED_REASON)
         node = self._machines.get(cmd.machine_id) if self._client is not None else None
         if node is None:
             reason = (
@@ -173,6 +192,12 @@ class OpcUaAdapter(BaseAdapter):
     async def send_scenario(self, req: ScenarioRequest) -> ScenarioAck:
         node = self._line_node if self._client is not None else None
         now = self.clock.now
+        if (
+            req.machine_id is not None
+            and req.machine_id not in self.machine_ids
+            and self.unserved_lines
+        ):
+            return scenario_ack(req, AckStatus.REJECTED, UNSERVED_REASON, now())
         if node is None:
             return scenario_ack(req, AckStatus.REJECTED, "OPC UA adapter is not connected", now())
         try:

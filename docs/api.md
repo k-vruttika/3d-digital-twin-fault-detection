@@ -779,6 +779,8 @@ One of: `NORMAL`, `WARNING`, `FAULT`
 | `predictionStaleS` | number \| null | no |  |
 | `supervised` | [BundleInfoModel](#bundleinfomodel) \| null | no |  |
 | `anomaly` | [BundleInfoModel](#bundleinfomodel) \| null | no |  |
+| `trainedOnLine` | string \| null | no | a plant of several lines (ADR 0033): line the models were trained on |
+| `noModel` | map of string | no | machines the models do not fit (no predictions) -> why |
 
 ##### IngestStatsModel
 
@@ -821,6 +823,15 @@ Counters of the active source since the backend started (IngestMetrics).
 | `to` | string | yes |  |
 | `capacity` | integer | yes |  |
 
+##### LineGroupModel
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `lineId` | string | yes |  |
+| `name` | string | yes |  |
+| `machineIds` | array of string | yes | in material-flow order |
+| `note` | string \| null | no | why this line shows no data, e.g. the OPC UA source serves line 1 only |
+
 ##### LineMachineModel
 
 | Field | Type | Required | Description |
@@ -832,16 +843,18 @@ Counters of the active source since the backend started (IngestMetrics).
 | `parts` | array of string | yes |  |
 | `sensorParts` | map of string | yes | sensor -> part it is highlighted on |
 | `layout` | [MachineLayoutModel](#machinelayoutmodel) \| null | no | placement override; null = automatic layout |
+| `lineId` | string \| null | no | production line (ADR 0033) |
 
 ##### LineResponse
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `lineId` | string | yes |  |
+| `lineId` | string | yes | the line, or the plant id for several lines (ADR 0033) |
 | `sensors` | map of [SensorSpecModel](#sensorspecmodel) | yes |  |
 | `machines` | array of [LineMachineModel](#linemachinemodel) | yes |  |
 | `buffers` | array of [LineBufferModel](#linebuffermodel) | yes |  |
 | `topology` | [TopologyModel](#topologymodel) | yes |  |
+| `lines` | array of [LineGroupModel](#linegroupmodel) | no | the production lines and their machines (one entry for a one-line run) |
 
 ##### LineStatus
 
@@ -978,6 +991,7 @@ Model output for one machine at one horizon.
 | `anomalyFlag` | boolean \| null | no | autoencoder score above its per-kind threshold (this window) |
 | `anomalyThreshold` | number \| null | no | that threshold |
 | `attributionsTs` | string (date-time) \| null | no | end of the window the attributions explain (explanations run beside the prediction path, so it can be a little older than ts) |
+| `trainedOnLine` | string \| null | no | line whose data the model was trained on; a machine of another line gets the same model applied outside the line it was trained on |
 
 ##### PredictionsResponse
 

@@ -129,6 +129,12 @@ class Prediction(ContractModel):
         description="end of the window the attributions explain (explanations run beside "
         "the prediction path, so it can be a little older than ts)",
     )
+    # ADR 0033, optional: set in a plant of several lines, None for a one-line run
+    trained_on_line: str | None = Field(
+        default=None,
+        description="line whose data the model was trained on; a machine of another line gets "
+        "the same model applied outside the line it was trained on",
+    )
 
     @field_validator("probs")
     @classmethod

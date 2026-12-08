@@ -1092,6 +1092,14 @@
             ],
             "title": "Modelversion"
           },
+          "noModel": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "machines the models do not fit (no predictions) -> why",
+            "title": "Nomodel",
+            "type": "object"
+          },
           "predictionStaleS": {
             "anyOf": [
               {
@@ -1158,6 +1166,18 @@
                 "type": "null"
               }
             ]
+          },
+          "trainedOnLine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "a plant of several lines (ADR 0033): line the models were trained on",
+            "title": "Trainedonline"
           },
           "windowS": {
             "anyOf": [
@@ -1335,6 +1355,46 @@
         "title": "LineBufferModel",
         "type": "object"
       },
+      "LineGroupModel": {
+        "additionalProperties": false,
+        "properties": {
+          "lineId": {
+            "title": "Lineid",
+            "type": "string"
+          },
+          "machineIds": {
+            "description": "in material-flow order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Machineids",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why this line shows no data, e.g. the OPC UA source serves line 1 only",
+            "title": "Note"
+          }
+        },
+        "required": [
+          "lineId",
+          "name",
+          "machineIds"
+        ],
+        "title": "LineGroupModel",
+        "type": "object"
+      },
       "LineMachineModel": {
         "additionalProperties": false,
         "properties": {
@@ -1355,6 +1415,18 @@
               }
             ],
             "description": "placement override; null = automatic layout"
+          },
+          "lineId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "production line (ADR 0033)",
+            "title": "Lineid"
           },
           "name": {
             "title": "Name",
@@ -1405,8 +1477,17 @@
             "type": "array"
           },
           "lineId": {
+            "description": "the line, or the plant id for several lines (ADR 0033)",
             "title": "Lineid",
             "type": "string"
+          },
+          "lines": {
+            "description": "the production lines and their machines (one entry for a one-line run)",
+            "items": {
+              "$ref": "#/components/schemas/LineGroupModel"
+            },
+            "title": "Lines",
+            "type": "array"
           },
           "machines": {
             "items": {
@@ -2056,6 +2137,18 @@
           },
           "reliability": {
             "$ref": "#/components/schemas/Reliability"
+          },
+          "trainedOnLine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "line whose data the model was trained on; a machine of another line gets the same model applied outside the line it was trained on",
+            "title": "Trainedonline"
           },
           "ts": {
             "format": "date-time",

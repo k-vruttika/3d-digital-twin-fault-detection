@@ -41,10 +41,12 @@ from twin_backend.bus.base import EventBus, Subscription, Topic
 from twin_backend.clock import Clock
 from twin_backend.engine.twin import AlertCondition, TwinEngine
 from twin_backend.inference.alarms import OFF, AlarmState, MachineAlarms, sustain_windows
+from twin_backend.inference.coverage import covered_line, model_coverage
 from twin_backend.inference.workers import PoolInfo, WorkerPool
 from twin_common.config.engine import AlertKind
 from twin_common.config.inference import InferenceConfig
 from twin_common.config.line import LineConfig
+from twin_common.config.plant import PlantConfig
 from twin_common.contracts import Attribution, Prediction, Reading
 from twin_common.enums import DataQuality, HealthClass, MachineState, Reliability
 from twin_common.jsonl_process import WorkerError
@@ -130,8 +132,14 @@ class InferenceService:
         root: Path,
         registry: CollectorRegistry | None = None,
         pool: WorkerPool | None = None,
+        plant: PlantConfig | None = None,
     ) -> None:
         self.cfg = cfg
+        # a plant (ADR 0033): only machines the models fit are scored; the others have no model
+        self.coverage = model_coverage(
+            plant if plant is not None else PlantConfig.single(line), cfg.trained_on_line
+        )
+        line = covered_line(line, self.coverage.covered)
         self.line = line
         self.bus = bus
         self.engine = engine
@@ -392,6 +400,7 @@ class InferenceService:
                     attributions_ts=expl[0] if expl is not None and h == primary else None,
                     reliability=reliability,
                     model_version=version,
+                    trained_on_line=self.coverage.trained_on_line,
                     alarm=state.alarm if h == primary else None,
                     anomaly_flag=out.get("anomalyFlag"),
                     anomaly_threshold=out.get("anomalyThreshold"),

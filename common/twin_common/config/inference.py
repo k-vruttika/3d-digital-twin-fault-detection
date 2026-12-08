@@ -86,6 +86,12 @@ class InferenceConfig(ConfigModel):
     drift: DriftConfig
 
     worker: WorkerSettings
+    trained_on_line: str = Field(
+        default="line1",
+        min_length=1,
+        description="line the deployed models were trained on (ADR 0033): machines of other "
+        "lines get predictions only if a machine of this line has the same kind and sensors",
+    )
 
     @model_validator(mode="after")
     def _model_known(self) -> InferenceConfig:

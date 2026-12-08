@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from twin_backend.api.deps import Ctx, Viewer
 from twin_backend.api.models import (
     LineBufferModel,
+    LineGroupModel,
     LineMachineModel,
     LineResponse,
     MachineLayoutModel,
@@ -15,14 +16,37 @@ from twin_backend.api.models import (
 )
 from twin_backend.engine.topology import Topology
 from twin_common.config.line import LineConfig
+from twin_common.config.plant import PlantConfig
+from twin_common.enums import AdapterKind
+
+OPCUA_LINE1_ONLY = (
+    "no data: the OPC UA source serves line 1 only; use the mock or MQTT source for this line"
+)
 
 router = APIRouter(tags=["line"])
 
 
-def line_response(line: LineConfig) -> LineResponse:
-    """The line config as the frontend needs it; topology as the twin engine derives it."""
+def line_response(
+    line: LineConfig, plant: PlantConfig | None = None, notes: dict[str, str] | None = None
+) -> LineResponse:
+    """The line config as the frontend needs it; topology as the twin engine derives it.
+
+    ``plant`` groups the machines by production line (ADR 0033); ``notes`` explain lines
+    without data (line id -> text).
+    """
     topo = Topology.from_line(line)
+    plant = plant if plant is not None else PlantConfig.single(line)
+    notes = notes or {}
     return LineResponse(
+        lines=[
+            LineGroupModel(
+                line_id=pl.line_id,
+                name=pl.name,
+                machine_ids=[m.id for m in pl.line.machines],
+                note=notes.get(pl.line_id),
+            )
+            for pl in plant.lines
+        ],
         line_id=line.line_id,
         sensors={
             name: SensorSpecModel(unit=s.unit, min=s.min, max=s.max)
@@ -41,6 +65,7 @@ def line_response(line: LineConfig) -> LineResponse:
                 )
                 if m.layout is not None
                 else None,
+                line_id=plant.line_of(m.id),
             )
             for m in line.machines
         ],
@@ -62,4 +87,12 @@ def line_response(line: LineConfig) -> LineResponse:
     summary="Line layout: machines, kinds, parts, buffers and topology from the line config",
 )
 async def get_line(ctx: Ctx, _: Viewer) -> LineResponse:
-    return line_response(ctx.runtime.line)
+    rt = ctx.runtime
+    # the OPC UA source serves the plant's first line only (ADR 0033)
+    unserved = (
+        [pl.line_id for pl in rt.plant_cfg.lines[1:]]
+        if rt.manager.sources.active is AdapterKind.OPCUA
+        else []
+    )
+    notes = dict.fromkeys(unserved, OPCUA_LINE1_ONLY)
+    return line_response(rt.line, rt.plant_cfg, notes)

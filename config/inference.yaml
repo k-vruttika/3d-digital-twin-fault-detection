@@ -59,3 +59,9 @@ worker:
   request_timeout_s: 30
   restart_backoff_s: [1, 5, 30]       # after a crash; the last value repeats
   cache_dir: data/inference_cache     # downloaded bundles (gitignored with data/)
+
+# A plant of several lines (ADR 0033, plant.yaml): the models were trained on this line's
+# simulator data. A machine of another line gets predictions only if a machine of this line has
+# the same kind and sensors (the inputs then mean the same); the dashboard labels those
+# predictions "model trained on Line 1 data". Other machines get none ("no model for this line").
+trained_on_line: line1

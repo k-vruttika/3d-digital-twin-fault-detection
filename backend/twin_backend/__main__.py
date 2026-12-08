@@ -28,6 +28,7 @@ from twin_common.config import (
 )
 from twin_common.config.inference import load_inference_config
 from twin_common.config.loader import ConfigError
+from twin_common.config.sources import FieldMapping
 from twin_common.enums import AdapterKind
 from twin_common.logging import SecretFilter, configure_logging, get_logger
 
@@ -36,6 +37,10 @@ if TYPE_CHECKING:
 
 Mode = Literal["minimal", "dev", "config"]
 log = get_logger("twin_backend")
+
+
+# replay file suffix -> file source format (sources.yaml file.format)
+REPLAY_FORMATS = {".csv": "csv", ".jsonl": "jsonl", ".json": "json"}
 
 
 def build_for_mode(
@@ -72,6 +77,13 @@ def build_for_mode(
     file_update: dict[str, object] = {}
     if file_path is not None:
         file_update["path"] = file_path
+        # the format follows the file (a plant replay is JSONL, ADR 0033); else sources.yaml's
+        fmt = REPLAY_FORMATS.get(Path(file_path).suffix.lower())
+        if fmt is not None and sources.file is not None and fmt != sources.file.format:
+            file_update["format"] = fmt
+            if fmt != "csv":
+                # Reading JSON is already canonical; the mapping in sources.yaml is for the CSV
+                file_update["mapping"] = FieldMapping()
     if replay_speed is not None:
         file_update["replay_speed"] = replay_speed
     if loop is not None:
