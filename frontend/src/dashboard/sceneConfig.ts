@@ -59,7 +59,7 @@ export const SCENE_REALISM: SceneConfig = {
     lineWidth: 0.1,
     walkway: { offset: 1.6, width: 1.6 },
     // two grey, static decorative lines behind the real one (no data, no labels, never picked)
-    extraLines: { count: 2, gap: 6.5, fade: 0.5 },
+    extraLines: { count: 3, gap: 5, fade: 0.3 },
     details: { trayHeight: 3.2, pedestalGap: 0.6, fenceGap: 0.7, fenceHeight: 1.0, postSpacing: 1.6 },
     props: true,
     seed: 7,
