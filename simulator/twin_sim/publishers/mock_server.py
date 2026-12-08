@@ -68,7 +68,13 @@ def create_app(
 
     @app.get("/info")
     async def info() -> dict[str, Any]:
-        return {"lineId": session.line.line_id, "machines": session.machine_ids}
+        info: dict[str, Any] = {"lineId": session.line.line_id, "machines": session.machine_ids}
+        if session.plant.multi:  # a plant (ADR 0033): which machines belong to which line
+            info["lines"] = [
+                {"lineId": pl.line_id, "machines": [m.id for m in pl.line.machines]}
+                for pl in session.plant.lines
+            ]
+        return info
 
     @app.get("/state")
     async def state() -> list[Reading]:

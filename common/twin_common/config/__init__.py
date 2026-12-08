@@ -19,9 +19,11 @@ from twin_common.config.loader import (
     load_engine_config,
     load_line_config,
     load_model,
+    load_plant_config,
     load_sources_config,
     load_storage_config,
 )
+from twin_common.config.plant import LineSimSettings, PlantConfig, PlantLine
 from twin_common.config.settings import ApiKey, TwinSettings, parse_api_keys
 from twin_common.config.sources import (
     BusConfig,
@@ -61,6 +63,7 @@ __all__ = [
     "IngestConfig",
     "KindLimits",
     "LineConfig",
+    "LineSimSettings",
     "LoadRange",
     "LoadRanges",
     "MachineConfig",
@@ -68,6 +71,8 @@ __all__ = [
     "MockSourceConfig",
     "MqttSourceConfig",
     "OpcUaSourceConfig",
+    "PlantConfig",
+    "PlantLine",
     "QuarantineConfig",
     "ReconnectConfig",
     "SafetyRule",
@@ -85,6 +90,7 @@ __all__ = [
     "load_engine_config",
     "load_line_config",
     "load_model",
+    "load_plant_config",
     "load_sources_config",
     "load_storage_config",
     "parse_api_keys",

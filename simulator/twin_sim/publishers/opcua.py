@@ -16,6 +16,10 @@ Each tick also fires one ``ReadingEventType`` event per machine (from the machin
 carries all Reading fields. Events are queued per subscriber, so every reading arrives
 complete and in order. Variables only expose the latest value, and a client polling them can
 miss samples or see a half-updated set. The variables are there for browsing and HMIs.
+
+A plant of several lines (ADR 0033) is served for its first line only: OPC UA has no per-line
+address space here. The other lines keep running in the simulator and are logged as not served
+(use the mock server or MQTT to see them).
 """
 
 from __future__ import annotations
@@ -126,8 +130,17 @@ class OpcUaServer:
             ObjectIds.BaseEventType,
             [(name, vtype) for _, name, vtype in FIELDS],
         )
-        line_obj = await server.nodes.objects.add_object(self.ns, self.session.line.line_id)
-        for machine_id in self.session.machine_ids:
+        plant = self.session.plant
+        first = plant.lines[0].line
+        if plant.multi:
+            log.warning(
+                "opcua.first_line_only",
+                served=first.line_id,
+                not_served=[pl.line_id for pl in plant.lines[1:]],
+                message="OPC UA serves line 1 only; use the mock server or MQTT for lines 2 and 3",
+            )
+        line_obj = await server.nodes.objects.add_object(self.ns, first.line_id)
+        for machine_id in [m.id for m in first.machines]:
             obj = await line_obj.add_object(self.ns, machine_id)
             variables: dict[str, Node] = {}
             for attr, name, vtype in VARIABLE_FIELDS:
@@ -163,7 +176,7 @@ class OpcUaServer:
         )
         await server.start()
         self.session.add_listener(self._on_reading)
-        log.info("opcua.started", endpoint=self.endpoint, machines=self.session.machine_ids)
+        log.info("opcua.started", endpoint=self.endpoint, machines=list(self._machines))
 
     async def stop(self) -> None:
         self.session.remove_listener(self._on_reading)

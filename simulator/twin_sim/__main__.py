@@ -1,6 +1,8 @@
 """Command line interface: ``python -m twin_sim <subcommand>``.
 
-Subcommands: generate, run, plot-examples, and the publishers mock-server, mqtt and opcua.
+Subcommands: generate, run, plant-replay, plot-examples, and the publishers mock-server, mqtt and
+opcua. A plant file (``--line plant.yaml``, ADR 0033) runs every line side by side in run,
+plant-replay and the publishers; generate builds per-line ML data and refuses it.
 Publishers import their network libraries lazily, so the simulator core never needs them.
 Their defaults (addresses, topic prefix, QoS, command timeout) come from config/sources.yaml.
 """
@@ -14,7 +16,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from twin_common import aio
-from twin_common.config import load_line_config, load_sources_config
+from twin_common.config import load_line_config, load_plant_config, load_sources_config
 from twin_common.config.loader import ConfigError
 from twin_common.config.settings import TwinSettings
 from twin_common.config.sources import SourcesConfig
@@ -24,6 +26,8 @@ from twin_common.topics import DEFAULT_TOPIC_PREFIX
 from twin_sim.batch import EXPORT_FORMATS, generate
 from twin_sim.config import check_scenario_compat, load_scenario, load_sim_config
 from twin_sim.line import LineSimulator
+from twin_sim.plant import PlantSimulator
+from twin_sim.protocol import Simulator
 from twin_sim.runner import RealtimeRunner
 from twin_sim.scenario import make_run_plan
 
@@ -108,6 +112,18 @@ def _parser(settings: TwinSettings) -> argparse.ArgumentParser:
     o.add_argument("--endpoint", default=ua_cfg.endpoint if ua_cfg else DEFAULT_OPCUA_ENDPOINT)
     o.add_argument("--namespace", default=ua_cfg.namespace if ua_cfg else DEFAULT_OPCUA_NS)
     o.add_argument("--command-timeout", type=float, default=timeout, help="seconds")
+
+    pr = sub.add_parser(
+        "plant-replay",
+        help="simulate a plant (or a line) as fast as possible; one Reading per JSON line",
+    )
+    pr.add_argument(
+        "--line", type=Path, default=settings.line_config_path, help="plant or line YAML"
+    )
+    pr.add_argument("--scenario", type=Path, default=cfg / "scenarios" / QUICK_SCENARIO)
+    pr.add_argument("--seed", type=int, default=None)
+    pr.add_argument("--duration", type=float, default=None, help="simulated seconds")
+    pr.add_argument("--out", type=Path, required=True, help="JSONL file to write")
 
     e = sub.add_parser("plot-examples", help="plot one run of each fault type")
     e.add_argument("--out", type=Path, default=Path("experiments/results/sim_examples"))
@@ -229,6 +245,11 @@ def _cmd_opcua(args: argparse.Namespace) -> int:
 
 
 def _cmd_generate(args: argparse.Namespace, settings: TwinSettings) -> int:
+    if load_plant_config(args.line).multi:
+        raise ValueError(
+            f"{args.line} is a plant of several lines; generate builds ML data for one line "
+            "(use plant-replay for a replay file of the whole plant)"
+        )
     scenario_dir = settings.config_dir / "scenarios"
     default_name = QUICK_SCENARIO if args.quick else DEFAULT_SCENARIO
     scenario = load_scenario(args.scenario or scenario_dir / default_name)
@@ -256,14 +277,40 @@ def _cmd_generate(args: argparse.Namespace, settings: TwinSettings) -> int:
     return 0
 
 
-def _cmd_run(args: argparse.Namespace) -> int:
-    line = load_line_config(args.line)
-    sim_cfg = load_sim_config(args.sim_config)
-    scenario = load_scenario(args.scenario)
+def _build(
+    line_path: Path, sim_config: Path, scenario_path: Path, seed: int | None, run_index: int
+) -> Simulator:
+    """A LineSimulator for a line file, a PlantSimulator for a plant file of several lines."""
+    plant = load_plant_config(line_path)
+    sim_cfg = load_sim_config(sim_config)
+    scenario = load_scenario(scenario_path)
+    base_seed = seed if seed is not None else scenario.seed
+    if plant.multi:
+        return PlantSimulator.build(plant, sim_cfg, scenario, base_seed, run_index)
+    line = plant.lines[0].line
     check_scenario_compat(scenario, sim_cfg, line)
-    seed = args.seed if args.seed is not None else scenario.seed
-    plan = make_run_plan(scenario, sim_cfg, line, seed, args.run_index)
-    sim = LineSimulator(line, sim_cfg, plan)
+    plan = make_run_plan(scenario, sim_cfg, line, base_seed, run_index)
+    return LineSimulator(line, sim_cfg, plan)
+
+
+def _cmd_plant_replay(args: argparse.Namespace) -> int:
+    sim = _build(args.line, args.sim_config, args.scenario, args.seed, 0)
+    seconds = args.duration if args.duration is not None else sim.plan.duration_s
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    n = 0
+    with args.out.open("w", encoding="utf-8", newline="\n") as f:
+        for _ in range(round(seconds)):
+            for reading in sim.readings(sim.step(1.0)):
+                f.write(reading.model_dump_json() + "\n")
+                n += 1
+    machines = len(sim.line.machines)
+    sys.stdout.write(f"wrote {n} readings ({machines} machines) -> {args.out}\n")
+    return 0
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    sim = _build(args.line, args.sim_config, args.scenario, args.seed, args.run_index)
+    plan = sim.plan
 
     def emit(reading: Reading) -> None:
         sys.stdout.write(reading.model_dump_json() + "\n")
@@ -303,6 +350,8 @@ def main(argv: list[str] | None = None) -> int:
             return _cmd_generate(args, settings)
         if args.command == "run":
             return _cmd_run(args)
+        if args.command == "plant-replay":
+            return _cmd_plant_replay(args)
         if args.command == "mock-server":
             return _cmd_mock_server(args)
         if args.command == "mqtt":

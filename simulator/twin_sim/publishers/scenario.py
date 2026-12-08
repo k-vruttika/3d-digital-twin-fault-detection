@@ -15,7 +15,7 @@ from twin_common.config.loader import ConfigError
 from twin_common.contracts import ScenarioAck, ScenarioRequest
 from twin_common.enums import AckStatus, ScenarioAction
 from twin_sim.config import FaultType, check_scenario_compat, load_scenario
-from twin_sim.line import LineSimulator
+from twin_sim.protocol import Simulator
 from twin_sim.scenario import make_run_plan
 
 
@@ -30,7 +30,7 @@ def _ack(
     )
 
 
-def apply_scenario(sim: LineSimulator, req: ScenarioRequest, scenario_dir: Path) -> ScenarioAck:
+def apply_scenario(sim: Simulator, req: ScenarioRequest, scenario_dir: Path) -> ScenarioAck:
     """Apply ``req`` now; the ack carries simulation time, like the simulator's command acks."""
     now = sim.timestamp(sim.t)
     if req.action is ScenarioAction.INJECT_FAULT:

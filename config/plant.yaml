@@ -1,0 +1,19 @@
+# LineTwin plant: three production lines side by side (ADR 0033). Opt-in: pass it as the line
+# file (`--line plant.yaml` or LINETWIN_LINE_FILE=plant.yaml; poe tasks dev-plant,
+# minimal-plant, demo-plant). The default stays line.yaml, a plant of one line, so ML datasets,
+# models, experiments and tests are unaffected. Validated by twin_common.config.PlantConfig.
+#
+# Line 1 is line.yaml unchanged. Lines 2 and 3 use the same machine kinds; their data differs
+# only through settings that stay inside the trained operating range: their own seeds (run
+# seed + seed_offset), other buffer capacities (in their line files) and other load bands.
+# The per-kind physics (simulator.yaml) is shared.
+plant_id: plant
+lines:
+  - file: line.yaml
+    name: Line 1
+  - file: line2.yaml
+    name: Line 2
+    sim: { seed_offset: 1000, load_ranges: [medium, high] }
+  - file: line3.yaml
+    name: Line 3
+    sim: { seed_offset: 2000, load_ranges: [low, medium] }

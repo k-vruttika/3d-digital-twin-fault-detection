@@ -12,22 +12,23 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from twin_common.contracts import Command, Reading
 from twin_common.enums import AckStatus
 from twin_common.whatif import WhatIfSimRequest, WhatIfSimResult
-from twin_sim.line import LineSimulator, SimSnapshot
+from twin_sim.protocol import Simulator
 
 WHATIF_ISSUER = "what-if"
 
 
 @dataclass(frozen=True)
 class Fork:
-    snapshot: SimSnapshot
+    snapshot: Any  # SimSnapshot, or PlantSnapshot for a plant (ADR 0033)
     as_of: datetime
 
 
-def take_fork(sim: LineSimulator) -> Fork:
+def take_fork(sim: Simulator) -> Fork:
     """Copy the simulator state (call at a tick boundary)."""
     return Fork(sim.snapshot(), sim.timestamp(sim.t))
 
@@ -44,7 +45,7 @@ def _command(req: WhatIfSimRequest, ts: datetime) -> Command:
     )
 
 
-def _run(sim: LineSimulator, horizon_s: int) -> list[Reading]:
+def _run(sim: Simulator, horizon_s: int) -> list[Reading]:
     out: list[Reading] = []
     for frame in sim.fast_forward(horizon_s, record=True):
         out.extend(sim.readings(frame))
@@ -52,14 +53,14 @@ def _run(sim: LineSimulator, horizon_s: int) -> list[Reading]:
 
 
 def run_fork(
-    template: LineSimulator,
+    template: Simulator,
     fork: Fork,
     req: WhatIfSimRequest,
     history: list[Reading],
 ) -> WhatIfSimResult:
     """Fast-forward the unchanged and the changed copy; ``template`` only supplies configs."""
-    baseline = LineSimulator.from_snapshot(template.line, template.cfg, fork.snapshot)
-    changed = LineSimulator.from_snapshot(template.line, template.cfg, fork.snapshot)
+    baseline = template.clone_from(fork.snapshot)
+    changed = template.clone_from(fork.snapshot)
     ack = changed.apply_command(_command(req, fork.as_of))
     unchanged = _run(baseline, req.horizon_s)
     # a rejected change leaves the copy as it was: the projection equals the baseline

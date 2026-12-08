@@ -12,6 +12,7 @@ from twin_common.config.api import ApiConfig
 from twin_common.config.commands import CommandsConfig
 from twin_common.config.engine import EngineConfig
 from twin_common.config.line import LineConfig
+from twin_common.config.plant import PlantConfig, PlantFile, PlantLine
 from twin_common.config.sources import SourcesConfig
 from twin_common.config.storage import StorageConfig
 
@@ -64,8 +65,37 @@ def load_model(path: str | Path, model: type[ModelT]) -> ModelT:
         raise ConfigError(format_validation_error(str(p), exc)) from exc
 
 
+def is_plant_file(data: dict[str, Any]) -> bool:
+    """A plant file lists line files under ``lines`` (ADR 0033); a line file has ``machines``."""
+    return "lines" in data and "machines" not in data
+
+
 def load_line_config(path: str | Path) -> LineConfig:
-    return load_model(path, LineConfig)
+    """A line file; a plant file loads as its merged line (all machines, ADR 0033)."""
+    p = Path(path)
+    if is_plant_file(read_yaml(p)):
+        return load_plant_config(p).merged
+    return load_model(p, LineConfig)
+
+
+def load_plant_config(path: str | Path) -> PlantConfig:
+    """A plant file (line files relative to it), or a line file as a plant of one line."""
+    p = Path(path)
+    data = read_yaml(p)
+    if not is_plant_file(data):
+        return PlantConfig.single(load_model(p, LineConfig))
+    try:
+        spec = PlantFile.model_validate(data)
+    except ValidationError as exc:
+        raise ConfigError(format_validation_error(str(p), exc)) from exc
+    lines = [
+        PlantLine(line=load_model(p.parent / e.file, LineConfig), name=e.name, sim=e.sim)
+        for e in spec.lines
+    ]
+    try:
+        return PlantConfig(plant_id=spec.plant_id, lines=lines)
+    except ValidationError as exc:
+        raise ConfigError(format_validation_error(str(p), exc)) from exc
 
 
 def load_sources_config(path: str | Path) -> SourcesConfig:

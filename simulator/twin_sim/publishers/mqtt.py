@@ -9,6 +9,10 @@
 - ``{prefix}/scenario``: ScenarioRequests (simulation only, ADR 0015), acknowledged with a
   ScenarioAck on ``{prefix}/scenario/ack``.
 
+A plant of several lines (ADR 0033) publishes each line under its own prefix (``plant/line2``
+...; ``twin_common.topics.plant_topic_prefixes``) and listens for commands and scenario
+requests on every line's prefix.
+
 Readings pass through a bounded queue drained by one task: simulation ticks never wait for the
 broker, publish order is kept, and readings survive a short broker outage (the publisher
 reconnects with exponential backoff). aiomqtt needs a selector event loop on Windows, so start
@@ -36,6 +40,7 @@ from twin_common.enums import AckStatus, MachineState
 from twin_common.logging import get_logger
 from twin_common.topics import (
     cmd_ack_topic,
+    plant_topic_prefixes,
     scenario_ack_topic,
     scenario_topic,
     state_topic,
@@ -85,7 +90,16 @@ class MqttPublisher:
         self.published = 0
         self.dropped = 0
         self.commands = 0
+        plant = session.plant
+        self.prefixes = plant_topic_prefixes(opts.topic_prefix, [pl.line_id for pl in plant.lines])
+        self._machine_prefix = {
+            m.id: self.prefixes[pl.line_id] for pl in plant.lines for m in pl.line.machines
+        }
         session.add_listener(self._on_reading)
+
+    def prefix_of(self, machine_id: str) -> str:
+        """The topic prefix of a machine's line (the configured one for an unknown machine)."""
+        return self._machine_prefix.get(machine_id, self.opts.topic_prefix)
 
     def _on_reading(self, reading: Reading) -> None:
         while len(self._buffer) >= self.opts.buffer_size:
@@ -113,8 +127,9 @@ class MqttPublisher:
                     keepalive=self.opts.keepalive_s,
                 ) as client:
                     attempt = 0
-                    await client.subscribe(f"{self.opts.topic_prefix.rstrip('/')}/+/cmd", CMD_QOS)
-                    await client.subscribe(scenario_topic(self.opts.topic_prefix), CMD_QOS)
+                    for prefix in self.prefixes.values():
+                        await client.subscribe(f"{prefix.rstrip('/')}/+/cmd", CMD_QOS)
+                        await client.subscribe(scenario_topic(prefix), CMD_QOS)
                     self.connected.set()
                     log.info("mqtt_pub.connected", host=self.opts.host, port=self.opts.port)
                     await self._serve(client)
@@ -147,7 +162,7 @@ class MqttPublisher:
                     await task
 
     async def _publish_one(self, client: aiomqtt.Client, reading: Reading) -> None:
-        prefix = self.opts.topic_prefix
+        prefix = self.prefix_of(reading.machine_id)
         await client.publish(
             telemetry_topic(reading.machine_id, prefix),
             reading.model_dump_json(),
@@ -199,17 +214,20 @@ class MqttPublisher:
                 await self._wakeup.wait()
 
     async def _command_loop(self, client: aiomqtt.Client) -> None:
-        scenario = scenario_topic(self.opts.topic_prefix)
+        scenarios = {scenario_topic(p): p for p in self.prefixes.values()}
         async for message in client.messages:
             payload = message.payload
             if not isinstance(payload, bytes | str):
                 continue
-            if message.topic.matches(scenario):
-                await self._handle_scenario(client, payload)
+            line_prefix = next((p for t, p in scenarios.items() if message.topic.matches(t)), None)
+            if line_prefix is not None:
+                await self._handle_scenario(client, payload, line_prefix)
             else:
                 await self._handle_command(client, payload)
 
-    async def _handle_scenario(self, client: aiomqtt.Client, payload: bytes | str) -> None:
+    async def _handle_scenario(
+        self, client: aiomqtt.Client, payload: bytes | str, prefix: str
+    ) -> None:
         try:
             req = ScenarioRequest.model_validate_json(payload)
         except ValidationError as exc:
@@ -217,7 +235,7 @@ class MqttPublisher:
             return
         ack = await self.session.submit_scenario(req, self.opts.command_timeout_s)
         await client.publish(
-            scenario_ack_topic(self.opts.topic_prefix),
+            scenario_ack_topic(prefix),
             (ack if ack is not None else timeout_ack(req)).model_dump_json(),
             qos=CMD_QOS,
         )
@@ -238,7 +256,7 @@ class MqttPublisher:
                 ts=datetime.now(UTC),
             )
         await client.publish(
-            cmd_ack_topic(cmd.machine_id, self.opts.topic_prefix),
+            cmd_ack_topic(cmd.machine_id, self.prefix_of(cmd.machine_id)),
             ack.model_dump_json(),
             qos=CMD_QOS,
         )

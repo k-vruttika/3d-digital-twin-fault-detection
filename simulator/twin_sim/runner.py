@@ -10,7 +10,7 @@ from typing import Any, TypeVar
 
 from twin_common.contracts import Command, CommandAck, Reading
 from twin_common.logging import get_logger
-from twin_sim.line import LineSimulator
+from twin_sim.protocol import Simulator
 
 ReadingCallback = Callable[[Reading], Awaitable[None] | None]
 T = TypeVar("T")
@@ -20,13 +20,13 @@ log = get_logger(__name__)
 
 
 class RealtimeRunner:
-    """Drives a LineSimulator in (scaled) real time.
+    """Drives a simulator (one line or a plant) in (scaled) real time.
 
     Ticks are scheduled on absolute ``loop.time()`` deadlines so the period does not drift.
     Commands submitted while running are applied at the start of the next tick.
     """
 
-    def __init__(self, sim: LineSimulator, on_reading: ReadingCallback, speed: float = 1.0) -> None:
+    def __init__(self, sim: Simulator, on_reading: ReadingCallback, speed: float = 1.0) -> None:
         if speed <= 0:
             raise ValueError("speed must be > 0")
         self.sim = sim
@@ -35,7 +35,7 @@ class RealtimeRunner:
         self.ticks = 0
         self._stop = asyncio.Event()
         # Calls applied to the simulator at the next tick boundary (commands, scenario requests).
-        self._pending: list[tuple[Callable[[LineSimulator], Any], asyncio.Future[Any]]] = []
+        self._pending: list[tuple[Callable[[Simulator], Any], asyncio.Future[Any]]] = []
 
     @property
     def period_s(self) -> float:
@@ -48,7 +48,7 @@ class RealtimeRunner:
         """Queue a command; the future resolves with the ack at the next tick."""
         return self.submit_call(lambda sim: sim.apply_command(cmd))
 
-    def submit_call(self, fn: Callable[[LineSimulator], T]) -> asyncio.Future[T]:
+    def submit_call(self, fn: Callable[[Simulator], T]) -> asyncio.Future[T]:
         """Run ``fn(sim)`` at the next tick boundary; the future resolves with its result."""
         fut: asyncio.Future[T] = asyncio.get_running_loop().create_future()
         self._pending.append((fn, fut))

@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 import aiomqtt
 import pytest
 
+from twin_common.config import PlantConfig, load_line_config
 from twin_common.config.sources import ReconnectConfig
 from twin_common.contracts import Reading
 from twin_common.testing import sample_reading
@@ -23,11 +25,15 @@ from twin_sim.publishers.mqtt import MqttPublisher, MqttPublisherOptions
 PREFIX = "test/line1"
 
 
+CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
+
+
 class FakeSession:
     """Just enough of SimSession for the publisher."""
 
     def __init__(self) -> None:
         self.listeners: list[Any] = []
+        self.plant = PlantConfig.single(load_line_config(CONFIG_DIR / "line.yaml"))
 
     def add_listener(self, listener: Any) -> None:
         self.listeners.append(listener)

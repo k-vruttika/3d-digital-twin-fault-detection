@@ -451,6 +451,10 @@ class LineSimulator:
         obj.restore(snap)
         return obj
 
+    def clone_from(self, snap: SimSnapshot) -> LineSimulator:
+        """A new simulator of this line in the state of ``snap`` (what-if copies)."""
+        return LineSimulator.from_snapshot(self.line, self.cfg, snap)
+
     def machine(self, machine_id: str) -> MachineDyn:
         return self.machines[self._index[machine_id]]
 

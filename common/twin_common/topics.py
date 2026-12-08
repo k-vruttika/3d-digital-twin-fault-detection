@@ -1,7 +1,14 @@
 """MQTT topic helpers: ``{prefix}/{machineId}/telemetry|state|cmd|cmd/ack`` and the line-level
-``{prefix}/scenario`` + ``{prefix}/scenario/ack`` (simulation only, ADR 0015)."""
+``{prefix}/scenario`` + ``{prefix}/scenario/ack`` (simulation only, ADR 0015).
+
+A plant of several lines (ADR 0033) puts each line under its own prefix,
+``{root}/{lineId}``, where ``root`` is the configured prefix without its last level
+(``plant/line1`` -> ``plant``). A one-line plant keeps the configured prefix unchanged.
+"""
 
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 DEFAULT_TOPIC_PREFIX = "plant/line1"
 
@@ -40,3 +47,19 @@ def scenario_topic(prefix: str = DEFAULT_TOPIC_PREFIX) -> str:
 
 def scenario_ack_topic(prefix: str = DEFAULT_TOPIC_PREFIX) -> str:
     return f"{prefix.rstrip('/')}/scenario/ack"
+
+
+def line_topic_prefix(prefix: str, line_id: str) -> str:
+    """The prefix of one line of a plant: ``plant/line1`` + ``line2`` -> ``plant/line2``."""
+    if not line_id or any(ch in line_id for ch in _FORBIDDEN):
+        raise ValueError(f"invalid line id for an MQTT topic: {line_id!r}")
+    base = prefix.rstrip("/")
+    root = base.rsplit("/", 1)[0] if "/" in base else base
+    return f"{root}/{line_id}"
+
+
+def plant_topic_prefixes(prefix: str, line_ids: Sequence[str]) -> dict[str, str]:
+    """Line ID -> topic prefix: one line keeps ``prefix``; several get ``{root}/{lineId}``."""
+    if len(line_ids) == 1:
+        return {line_ids[0]: prefix}
+    return {lid: line_topic_prefix(prefix, lid) for lid in line_ids}

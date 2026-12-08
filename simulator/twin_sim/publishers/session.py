@@ -1,4 +1,5 @@
-"""SimSession: one simulated line in real time, shared by every publisher.
+"""SimSession: one simulated line, or a plant of lines (ADR 0033), in real time, shared by every
+publisher.
 
 It wraps a :class:`~twin_sim.runner.RealtimeRunner`, keeps a bounded per-machine history
 (the mock server's ``GET /history`` and gap backfill) and fans each Reading out to listeners.
@@ -16,7 +17,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from twin_common.config import load_line_config
+from twin_common.config import PlantConfig, load_plant_config
 from twin_common.config.line import LineConfig
 from twin_common.contracts import Command, CommandAck, Reading, ScenarioAck, ScenarioRequest
 from twin_common.logging import get_logger
@@ -29,6 +30,8 @@ from twin_sim.config import (
     load_sim_config,
 )
 from twin_sim.line import LineSimulator
+from twin_sim.plant import PlantSimulator
+from twin_sim.protocol import Simulator
 from twin_sim.publishers.scenario import apply_scenario
 from twin_sim.runner import RealtimeRunner
 from twin_sim.scenario import make_run_plan
@@ -101,9 +104,13 @@ class ReadingHistory:
 
 
 class SimSession:
-    def __init__(self, sim: LineSimulator, speed: float, history_size: int) -> None:
+    def __init__(self, sim: Simulator, speed: float, history_size: int) -> None:
         self.sim = sim
         self.line = sim.line
+        # the lines of the run (a one-line run is a plant of one line, ADR 0033)
+        self.plant: PlantConfig = (
+            sim.plant if isinstance(sim, PlantSimulator) else PlantConfig.single(sim.line)
+        )
         self.machine_ids = [m.id for m in sim.line.machines]
         self.history = ReadingHistory(self.machine_ids, history_size)
         self.runner = RealtimeRunner(sim, self._on_reading, speed=speed)
@@ -115,10 +122,15 @@ class SimSession:
 
     @classmethod
     def from_options(cls, opts: SessionOptions) -> SimSession:
-        line = load_line_config(opts.line_path)
+        plant = load_plant_config(opts.line_path)
         sim_cfg = load_sim_config(opts.sim_config_path)
         scenario = load_scenario(opts.scenario_path)
-        sim = build_simulator(line, sim_cfg, scenario, opts.seed, opts.run_index)
+        sim: Simulator
+        if plant.multi:
+            seed = opts.seed if opts.seed is not None else scenario.seed
+            sim = PlantSimulator.build(plant, sim_cfg, scenario, seed, opts.run_index)
+        else:
+            sim = build_simulator(plant.lines[0].line, sim_cfg, scenario, opts.seed, opts.run_index)
         session = cls(sim, opts.speed, opts.history_size)
         session.scenario_dir = opts.scenario_path.parent
         duration = opts.duration_s if opts.duration_s is not None else sim.plan.duration_s

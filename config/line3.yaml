@@ -1,0 +1,84 @@
+# LineTwin production line 3 (plant.yaml, ADR 0033): the same machine kinds as line.yaml in
+# the same order, with their own IDs and names and other buffer capacities. Generated from
+# line.yaml; keep the kinds, sensors, parts and load ranges identical to it (the plant loader
+# checks), so the models trained on line 1 see the same inputs here.
+# Material flow: L3-CNV-01 -> L3-CNC-01 -> L3-INSP-01 -> L3-CNV-02
+
+line_id: line3
+
+# Sensor catalog. Keys must be Reading sensor fields. min/max are the physically
+# plausible bounds the ingest validator uses: values outside are flagged SUSPECT or
+# quarantined (ingest.out_of_range in sources.yaml). Everything the simulator can legitimately
+# produce lies inside them (simulator/tests/test_sim_sensor_ranges.py).
+sensors:
+  speed:   { unit: RPM,  min: 0.0,   max: 15000.0 }
+  temp:    { unit: degC, min: -20.0, max: 150.0 }
+  vib:     { unit: mm/s, min: 0.0,   max: 50.0 }
+  load:    { unit: "%",  min: 0.0,   max: 130.0 }   # > max_load_pct 120 + measurement noise
+  current: { unit: A,    min: 0.0,   max: 100.0 }
+
+# Machines in material-flow order. sensor_parts maps every sensor to the 3D part it
+# is highlighted on (explanations, alarms). The 3D twin lays machines out automatically
+# along the flow; an optional per-machine override places one explicitly:
+#   layout: { position: [x, y, z], rotation_deg: 90 }     # metres, y up; either key alone
+machines:
+  - id: L3-CNV-01
+    kind: CONVEYOR
+    name: Line 3 infeed conveyor
+    sensors: [speed, temp, vib, load, current]
+    parts: [belt, motor, bearing]
+    sensor_parts:
+      speed: belt
+      load: belt
+      temp: motor
+      current: motor
+      vib: bearing
+
+  - id: L3-CNC-01
+    kind: CNC
+    name: Line 3 CNC machining station
+    sensors: [speed, temp, vib, load, current]
+    parts: [spindle, spindle_motor, spindle_bearing]
+    sensor_parts:
+      speed: spindle
+      load: spindle
+      temp: spindle_motor
+      current: spindle_motor
+      vib: spindle_bearing
+
+  - id: L3-INSP-01
+    kind: INSPECTION
+    name: Line 3 inspection station
+    sensors: [speed, temp, vib, load, current]
+    parts: [indexer, motor, bearing]
+    sensor_parts:
+      speed: indexer
+      load: indexer
+      temp: motor
+      current: motor
+      vib: bearing
+
+  - id: L3-CNV-02
+    kind: CONVEYOR
+    name: Line 3 outfeed conveyor
+    sensors: [speed, temp, vib, load, current]
+    parts: [belt, motor, bearing]
+    sensor_parts:
+      speed: belt
+      load: belt
+      temp: motor
+      current: motor
+      vib: bearing
+
+# Buffers between machines; capacity = max parts held.
+buffers:
+  - { id: L3-B1, from: L3-CNV-01, to: L3-CNC-01,  capacity: 12 }
+  - { id: L3-B2, from: L3-CNC-01, to: L3-INSP-01, capacity: 10 }
+  - { id: L3-B3, from: L3-INSP-01, to: L3-CNV-02, capacity: 8 }
+
+# Operating-condition bands (load %), used for condition-shift experiments.
+# Must be contiguous: low.max == medium.min, medium.max == high.min.
+load_ranges:
+  low:    { min: 30.0, max: 50.0 }
+  medium: { min: 50.0, max: 75.0 }
+  high:   { min: 75.0, max: 95.0 }
