@@ -1,10 +1,10 @@
 /** The factory hall (config.scene.factory): decoration only, deterministic, switchable props, freed on dispose. */
-import { GridHelper, InstancedMesh, Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { GridHelper, Group, InstancedMesh, Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 
 import { createTestEngine, LINE } from "../test/fakes.ts";
 import { DEFAULT_CONFIG, type FactoryConfig, type VisualConfig } from "./config.ts";
-import { buildFactoryHall, makeConcreteTexture, mixSrgb, seededRandom, wallColor } from "./factory.ts";
+import { buildFactoryHall, greyOut, makeConcreteTexture, mixSrgb, seededRandom, wallColor } from "./factory.ts";
 import { GeometryCache } from "./geometry/shared.ts";
 import { computeLayout } from "./layout.ts";
 import { ResourceTracker } from "./resources.ts";
@@ -212,6 +212,77 @@ describe("decorative extra lines", () => {
     };
     expect(colorOf(0x2a2d35)).toBe(mixSrgb(FACTORY.colors.ghost, 0x2a2d35, 0.45));
     expect(colorOf(0x2a2d35)).toBeLessThan(colorOf(0xcdcac4)); // darker in the dark theme
+  });
+});
+
+describe("detailed decorative lines (the engine's machine models)", () => {
+  it("greyOut: neutral greys that keep light parts light, no glow, nothing pickable or tagged", () => {
+    const light = new MeshStandardMaterial({ color: 0xff4040, emissive: 0x00ff00, emissiveIntensity: 2 });
+    const dark = new MeshStandardMaterial({ color: 0x101830 });
+    const root = new Group();
+    const part = new Group();
+    part.userData.part = "spindle";
+    const mesh = new Mesh(undefined, light);
+    mesh.castShadow = true;
+    part.add(mesh, new Mesh(undefined, dark));
+    root.add(part);
+    greyOut({ root, materials: [light, dark], belt: null }, { dark: 0x404040, light: 0xc0c0c0, floor: 0x808080, fade: 0 });
+    for (const m of [light, dark]) {
+      const hsl = { h: 0, s: 0, l: 0 };
+      m.color.getHSL(hsl, "srgb");
+      expect(hsl.s).toBeLessThan(0.05);
+      expect(m.emissive.getHex()).toBe(0);
+    }
+    expect(light.color.getHex()).toBeGreaterThan(dark.color.getHex());
+    root.traverse((o) => {
+      expect(o.userData.noPick).toBe(true);
+      expect(o.userData.part).toBeUndefined();
+    });
+    expect(mesh.castShadow).toBe(false);
+  });
+
+  it("the engine fills the decorative lines with full grey machine copies; only real machines are picked", () => {
+    const t = createTestEngine({ autoStart: false, config: withFactory() });
+    const { engine } = t;
+    engine.loadLayout(LINE);
+    engine.tick((t.clock.now = 0));
+    const lines = engine.scene.getObjectByName("factory-extra-lines");
+    if (lines === undefined) throw new Error("no extra lines");
+    const copies = lines.children.filter((o) => o.name.startsWith("factory-extra-") && o.type === "Group");
+    expect(copies.length).toBe(2 * LINE.machines.length);
+    expect(lines.getObjectByName("factory-extra-body")).toBeUndefined(); // no box fallback needed
+    expect(instancesOf(lines, "factory-extra-crates").length).toBeGreaterThan(0); // static parts on the belts
+    lines.traverse((o) => {
+      expect(o.userData.noPick, o.name).toBe(true);
+      expect(o.userData.part, o.name).toBeUndefined();
+    });
+    // the machine copies are neutral grey (the crates on their belts stay a muted cardboard brown)
+    let meshCount = 0;
+    for (const copy of copies) copy.traverse((o) => {
+      if (o instanceof Mesh) {
+        meshCount++;
+        expect(o.castShadow).toBe(false);
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats as MeshStandardMaterial[]) {
+          const hsl = { h: 0, s: 0, l: 0 };
+          m.color.getHSL(hsl, "srgb");
+          expect(hsl.s, o.name).toBeLessThan(0.12);
+          expect(m.emissive.getHex(), o.name).toBe(0);
+        }
+      }
+    });
+    expect(meshCount).toBeGreaterThan(copies.length * 3); // real models, not single boxes
+    // the real machines keep their ids and stay the only pick targets
+    for (const id of ["CNV-01", "CNC-01", "INSP-01", "CNV-02"]) {
+      const p = engine.screenPosition(id);
+      if (p === null) throw new Error(id);
+      expect(engine.pickAt(p.x, p.y), id).toEqual({ kind: "machine", id });
+    }
+    engine.setDecor(false);
+    expect(engine.scene.getObjectByName("factory-props")?.visible).toBe(false); // the props chip hides the lines too
+    engine.dispose();
+    const after = engine.resourceCounts();
+    expect([after.geometries, after.materials, after.textures, after.other]).toEqual([0, 0, 0, 0]);
   });
 });
 

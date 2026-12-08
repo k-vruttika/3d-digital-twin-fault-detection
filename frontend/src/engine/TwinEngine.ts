@@ -52,12 +52,12 @@ import { buildMachine } from "./geometry/machines.ts";
 import { buildTransfer } from "./geometry/transfer.ts";
 import { GeometryCache, makeBeltTexture, type BuildContext } from "./geometry/shared.ts";
 import { BufferModel } from "./buffers.ts";
-import { buildFactoryHall, type FactoryHall } from "./factory.ts";
+import { buildFactoryHall, type FactoryHall, type GhostModel } from "./factory.ts";
 import { FpsMeter } from "./fps.ts";
 import { ItemFlow } from "./items.ts";
 import { bufferLabelVisible, machineLabelVisible, type LabelMode } from "./labelPolicy.ts";
 import { canvasLabelFactory, type LabelTextureFactory } from "./labels.ts";
-import { computeLayout, footprintOf, type LineLayout } from "./layout.ts";
+import { computeLayout, footprintOf, type LineLayout, type Placement } from "./layout.ts";
 import { MachineModel } from "./machineModel.ts";
 import { pickTarget, type PickTarget } from "./picking.ts";
 import { ListenerRegistry, ResourceTracker } from "./resources.ts";
@@ -789,7 +789,15 @@ export class TwinEngine {
     const factory = this.cfg.scene?.factory;
     if (factory !== undefined) {
       // config.scene.factory: a hall (concrete floor, markings, walls, steel, lamps, props) instead of floor + grid
-      this.hall = buildFactoryHall({ cache: this.cache, tracker: ctx.tracker }, layout, factory, this.theme);
+      // decorative lines get full copies of the real machine models (greyed out by the hall)
+      const machines = new Map((this.line?.machines ?? []).map((m) => [m.id, m]));
+      const ghost = (p: Placement): GhostModel | null => {
+        const m = machines.get(p.id);
+        if (m === undefined) return null;
+        const built = buildMachine(ctx, m, footprintOf(m.kind, this.cfg.layout));
+        return { root: built.root, materials: built.materials.map((x) => x.material), belt: built.belt };
+      };
+      this.hall = buildFactoryHall({ cache: this.cache, tracker: ctx.tracker, ghost }, layout, factory, this.theme);
       this.hall.props.visible = this.decorOn;
       this.world.add(this.hall.root);
       return;

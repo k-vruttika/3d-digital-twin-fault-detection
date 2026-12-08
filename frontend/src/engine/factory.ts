@@ -33,10 +33,26 @@ import type { GeometryCache } from "./geometry/shared.ts";
 import type { Bounds, LineLayout, Placement } from "./layout.ts";
 import type { ResourceTracker } from "./resources.ts";
 
+/**
+ * A full machine model for a decorative line (the engine passes its own builder, so the copies
+ * look like the real machines). Its materials are greyed out by the hall (greyOut).
+ */
+export interface GhostModel {
+  root: Group;
+  materials: MeshStandardMaterial[];
+  /** Belt of a conveyor (local frame), for the static crates on it; null otherwise. */
+  belt: { length: number; top: number } | null;
+}
+
 /** What the hall is built from: the engine's unit geometries and the layout's resource tracker. */
 export interface HallContext {
   cache: GeometryCache;
   tracker: ResourceTracker;
+  /**
+   * Builds a full machine model for a decorative line (null: no model for this machine). Without
+   * it the decorative lines are simple grey boxes.
+   */
+  ghost?: (placement: Placement) => GhostModel | null;
 }
 
 export interface FactoryHall {
@@ -84,6 +100,34 @@ export function mixSrgb(a: number, b: number, t: number): number {
   let out = 0;
   for (const shift of [16, 8, 0]) out |= Math.round(((a >> shift) & 0xff) * (1 - k) + ((b >> shift) & 0xff) * k) << shift;
   return out;
+}
+
+/** sRGB luminance of a colour, 0..1. */
+function luminance(color: number): number {
+  return (0.2126 * ((color >> 16) & 0xff) + 0.7152 * ((color >> 8) & 0xff) + 0.0722 * (color & 0xff)) / 255;
+}
+
+/**
+ * Turn a machine model into a decorative copy: every material becomes a neutral grey (light parts
+ * light, dark parts dark, between `dark` and `light`, then faded towards the floor by `fade`), no
+ * glow; every mesh is unpickable, casts no shadow and loses its config-part tag, so nothing can
+ * treat it as a real machine.
+ */
+export function greyOut(model: GhostModel, tone: { dark: number; light: number; floor: number; fade: number }): void {
+  for (const mat of model.materials) {
+    const grey = mixSrgb(mixSrgb(tone.dark, tone.light, luminance(mat.color.getHex())), tone.floor, tone.fade);
+    mat.color.setHex(grey);
+    mat.emissive.setHex(0x000000);
+    mat.emissiveIntensity = 0;
+  }
+  model.root.traverse((o) => {
+    o.userData.noPick = true;
+    delete o.userData.part;
+    if ("isMesh" in o) {
+      o.castShadow = false;
+      o.receiveShadow = false;
+    }
+  });
 }
 
 /**
@@ -468,9 +512,32 @@ export function buildFactoryHall(
   const ghostBody: Place[] = [];
   const ghostBase: Place[] = [];
   const ghostOutline: Place[] = [];
+  const ghostModels: Group[] = [];
+  const ghostCrates: Place[] = [];
+  const tone = { dark: c.ghostDark, light: c.ghost, floor: theme.floor, fade: cfg.extraLines.fade };
   for (let k = 1; k <= extraCount; k++) {
     const dz = -k * lineShift;
     for (const p of placements) {
+      const model = ctx.ghost?.(p) ?? null;
+      if (model !== null) {
+        // the real machine's model, greyed out and static (nothing ever animates it)
+        greyOut(model, tone);
+        model.root.name = `factory-extra-${p.id}-${String(k)}`;
+        model.root.position.set(p.x, p.y, p.z + dz);
+        model.root.rotation.y = p.rotationY;
+        ghostModels.push(model.root);
+        if (model.belt !== null) {
+          // a few parts resting on the belt, so the copy reads as a production line (never moving)
+          const size = 0.26;
+          const n = Math.max(1, Math.floor(model.belt.length / 0.9));
+          for (let i = 0; i < n; i++) {
+            if (rnd() < 0.35) continue;
+            const lx = -model.belt.length / 2 + (model.belt.length * (i + 0.5)) / n;
+            ghostCrates.push(toWorld(p, { x: lx, y: model.belt.top + size / 2, z: 0, sx: size, sy: size, sz: size }, dz));
+          }
+        }
+        continue;
+      }
       const shape = ghostShape(p.kind, p.footprint.length, p.footprint.width);
       for (const part of shape.body) ghostBody.push(toWorld(p, part, dz));
       for (const part of shape.base) ghostBase.push(toWorld(p, part, dz));
@@ -484,11 +551,14 @@ export function buildFactoryHall(
     const fade = (color: number): number => mixSrgb(color, theme.floor, cfg.extraLines.fade);
     const lines = new Group();
     lines.name = "factory-extra-lines";
-    lines.add(
-      instanced(ctx, box, material(ctx, fade(c.ghost), { roughness: 0.9 }), ghostBody, "factory-extra-body"),
-      instanced(ctx, box, material(ctx, fade(c.ghostDark), { roughness: 0.9 }), ghostBase, "factory-extra-base"),
-      instanced(ctx, plane, material(ctx, fade(c.walkway), { roughness: 0.6 }), ghostOutline, "factory-extra-outline"),
-    );
+    lines.userData.noPick = true;
+    lines.add(instanced(ctx, plane, material(ctx, fade(c.walkway), { roughness: 0.6 }), ghostOutline, "factory-extra-outline"), ...ghostModels);
+    if (ghostBody.length > 0)
+      lines.add(
+        instanced(ctx, box, material(ctx, fade(c.ghost), { roughness: 0.9 }), ghostBody, "factory-extra-body"),
+        instanced(ctx, box, material(ctx, fade(c.ghostDark), { roughness: 0.9 }), ghostBase, "factory-extra-base"),
+      );
+    if (ghostCrates.length > 0) lines.add(instanced(ctx, box, material(ctx, fade(c.crate), { roughness: 0.85 }), ghostCrates, "factory-extra-crates"));
     props.add(lines);
   }
 
