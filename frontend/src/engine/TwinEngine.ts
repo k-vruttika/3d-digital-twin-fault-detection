@@ -52,11 +52,12 @@ import { buildMachine } from "./geometry/machines.ts";
 import { buildTransfer } from "./geometry/transfer.ts";
 import { GeometryCache, makeBeltTexture, type BuildContext } from "./geometry/shared.ts";
 import { BufferModel } from "./buffers.ts";
+import { buildFactoryHall, type FactoryHall, type GhostModel } from "./factory.ts";
 import { FpsMeter } from "./fps.ts";
 import { ItemFlow } from "./items.ts";
 import { bufferLabelVisible, machineLabelVisible, type LabelMode } from "./labelPolicy.ts";
 import { canvasLabelFactory, type LabelTextureFactory } from "./labels.ts";
-import { computeLayout, footprintOf, type LineLayout } from "./layout.ts";
+import { computeLayout, footprintOf, type LineLayout, type Placement } from "./layout.ts";
 import { MachineModel } from "./machineModel.ts";
 import { pickTarget, type PickTarget } from "./picking.ts";
 import { ListenerRegistry, ResourceTracker } from "./resources.ts";
@@ -206,6 +207,10 @@ export class TwinEngine {
   private readonly data = new Map<string, MachineData>();
   private readonly dirty = new Set<string>();
   private pickables: Object3D[] = [];
+  /** The factory hall of the current layout (config.scene.factory), or null. */
+  private hall: FactoryHall | null = null;
+  /** Factory props on or off (setDecor); starts from config.scene.factory.props. */
+  private decorOn = true;
   private modeValue: EngineMode = "live";
   private labelModeValue: LabelMode = "auto";
   private theme: EngineTheme;
@@ -224,6 +229,7 @@ export class TwinEngine {
   constructor(container: HTMLElement, opts: TwinEngineOptions = {}) {
     this.container = container;
     this.cfg = opts.config ?? DEFAULT_CONFIG;
+    this.decorOn = this.cfg.scene?.factory?.props ?? true;
     this.now = opts.now ?? (() => performance.now());
     this.wallClock = opts.wallClock ?? (() => Date.now());
     this.requestFrame =
@@ -474,6 +480,19 @@ export class TwinEngine {
   /** "auto": labels only for non-normal states (plus hover / selection); "all": every label. */
   setLabelMode(mode: LabelMode): void {
     this.labelModeValue = mode;
+  }
+
+  /**
+   * Show or hide the factory props (pallets, crates, rack, cabinets, forklift, bollards); the hall
+   * itself stays. Kept across layout and theme changes. No effect without config.scene.factory.
+   */
+  setDecor(on: boolean): void {
+    this.decorOn = on;
+    if (this.hall !== null) this.hall.props.visible = on;
+  }
+
+  get decor(): boolean {
+    return this.decorOn;
   }
 
   get labelMode(): LabelMode {
@@ -767,6 +786,22 @@ export class TwinEngine {
   }
 
   private addFloor(ctx: BuildContext, layout: LineLayout): void {
+    const factory = this.cfg.scene?.factory;
+    if (factory !== undefined) {
+      // config.scene.factory: a hall (concrete floor, markings, walls, steel, lamps, props) instead of floor + grid
+      // decorative lines get full copies of the real machine models (greyed out by the hall)
+      const machines = new Map((this.line?.machines ?? []).map((m) => [m.id, m]));
+      const ghost = (p: Placement): GhostModel | null => {
+        const m = machines.get(p.id);
+        if (m === undefined) return null;
+        const built = buildMachine(ctx, m, footprintOf(m.kind, this.cfg.layout));
+        return { root: built.root, materials: built.materials.map((x) => x.material), belt: built.belt };
+      };
+      this.hall = buildFactoryHall({ cache: this.cache, tracker: ctx.tracker, ghost }, layout, factory, this.theme);
+      this.hall.props.visible = this.decorOn;
+      this.world.add(this.hall.root);
+      return;
+    }
     const { minX, maxX, minZ, maxZ } = layout.bounds;
     const margin = 4;
     const sx = maxX - minX + margin * 2;
@@ -887,6 +922,7 @@ export class TwinEngine {
     this.machines.clear();
     this.buffers.clear();
     this.items = null;
+    this.hall = null;
     this.pickables = [];
     this.hovered = null;
     this.layoutTracker.disposeAll();

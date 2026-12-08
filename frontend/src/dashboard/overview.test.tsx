@@ -8,7 +8,6 @@ import { cloneLine, LINE } from "../test/fakes.ts";
 import { alert, pathOf, reading, renderDashboard, type Route } from "../test/dashboard.tsx";
 import { alertRaiseEvents, focusMachine, humanize, lineStatusText, shortModel, timelineGroups } from "./pages/overview/overviewModel.ts";
 import { H, placeMachines, W } from "./pages/overview/twinLayout.ts";
-import { areaGeometry } from "./pages/overview/vibration.ts";
 import { renderMarkdown } from "./research/markdown.tsx";
 import { inferenceOffText } from "./state/predictions.ts";
 
@@ -120,21 +119,36 @@ describe("Overview page", () => {
       ],
     });
     const card = screen.getByTestId("alerts-card");
-    expect(card.textContent).toContain("ISA-18.2 · 2 active");
+    expect(card.textContent).toContain("2 active");
+    expect(within(card).getByRole("button", { name: "About this card" })).toBeTruthy(); // ISA-18.2 note behind the ⓘ
     const rows = within(card).getAllByRole("link").filter((l) => l.className === "alert-row");
     expect(rows[0]?.textContent).toContain("Unusual behaviour · cause unknown"); // unacknowledged first
     expect(rows[0]?.querySelector(".dot")?.getAttribute("data-tone")).toBe("unusual");
   });
 
-  it("About these predictions stays on the Overview", () => {
+  it("About these predictions stays visible on the Overview, under the AI prediction (not in a tooltip)", () => {
     renderDashboard();
-    const card = screen.getByTestId("about-card");
-    expect(card.textContent).toContain("About these predictions");
-    expect(card.textContent).toContain("early warning on real machines was not demonstrated");
+    const card = screen.getByTestId("overview-prediction");
+    const line = within(card).getByTestId("about-line");
+    expect(line.textContent).toContain("About these predictions");
+    expect(line.textContent).toContain("trained on simulator data only");
+    expect(line.textContent).toContain("early warning on real machines was not shown");
+    expect(line.closest("[role=tooltip]")).toBeNull();
   });
 
-  it("Buffers view: inferred from neighbour states, never a count", () => {
-    renderDashboard({ route: "/?show=buffers", states: { "CNV-01": "BLOCKED", "CNC-01": "FAULT", "INSP-01": "STARVED", "CNV-02": "STARVED" } });
+  it("Overview shows only the line status, twin, AI prediction and alerts", () => {
+    renderDashboard();
+    expect(screen.getByTestId("line-status")).toBeTruthy();
+    expect(screen.getByTestId("twin-card")).toBeTruthy();
+    expect(screen.getByTestId("overview-prediction")).toBeTruthy();
+    expect(screen.getByTestId("alerts-card")).toBeTruthy();
+    expect(screen.queryByTestId("about-card")).toBeNull();
+    expect(screen.queryByTestId("sub-buffers")).toBeNull();
+    expect(screen.queryByTestId("sub-sources")).toBeNull();
+  });
+
+  it("Buffers (System, Data & Integration): inferred from neighbour states, never a count", () => {
+    renderDashboard({ route: "/system", states: { "CNV-01": "BLOCKED", "CNC-01": "FAULT", "INSP-01": "STARVED", "CNV-02": "STARVED" } });
     const card = screen.getByTestId("buffers-card");
     expect(card.textContent).toContain("no counts are reported");
     expect(card.textContent).toContain("CNV-01 → CNC-01 · FULL");
@@ -180,25 +194,6 @@ describe("Overview helpers", () => {
     expect(timelineGroups(ev, null, null, 2).map((g) => g.kind)).toEqual(["unusual", "predicted"]);
     const raises = alertRaiseEvents([alert({ alertId: "z", machineId: "A", kind: "predicted_warning" })], new Map());
     expect(raises[0]?.kind).toBe("predicted");
-  });
-
-  it("areaGeometry: one area per run of values, gaps as spans (never drawn as zero)", () => {
-    const g = areaGeometry(
-      [
-        { x: 0, y: 1 },
-        { x: 100, y: 2 },
-        { x: 200, y: null },
-        { x: 300, y: 2 },
-        { x: 400, y: 3 },
-      ],
-      0,
-      400,
-      250,
-    );
-    expect(g.areas).toHaveLength(2);
-    expect(g.gaps).toEqual([[75, 225]]);
-    expect(g.marker).toBe(187.5);
-    expect(areaGeometry([{ x: 0, y: null }], 0, 10, null).areas).toEqual([]);
   });
 
   it("placeMachines fits any line into the preview", () => {

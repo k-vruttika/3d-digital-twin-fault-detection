@@ -11,7 +11,7 @@ The HTML files are references only; the real thing is built in React.
 
 ## 1. Look
 
-The full-screen background is an isometric factory with dotted flow lines. In front of it sits one large frosted-glass frame, and the cards inside are frosted glass too.
+The background is a soft gradient with a few large blurred glows (blush pink #FFB3C7 and a soft blue). One frosted-glass frame fills the whole screen in front of it, and the cards inside are frosted glass too; the glows keep the glass visibly frosted.
 - **Light theme:** off-white glass with a cool lavender tint over a warm greige page.
 - **Dark theme:** indigo-tinted charcoal glass over a near-black page with amber flow lines.
 - **Glass hue:** soft indigo, violet and sky glows drift slowly behind the frame (`.app-bg::after`), and every glass surface carries a faint blue-violet tint gradient with a bright top edge, so the frosted glass picks up cool colour in both themes.
@@ -104,25 +104,25 @@ Fallbacks only apply until a file loads (`font-display: swap`).
 
 ## 5. Layout and pages (`react-router-dom`, real URLs)
 
-- **Top row:** a title tab ("LineTwin" and "3D DIGITAL TWIN · LINE 1"), then pill tabs with icons.
+- **Top row:** a title tab ("LineTwin" and "3D DIGITAL TWIN · LINE 1"), then pill tabs with a text label on every pill.
   - **Pills:** Overview, Live Twin, Machines, AI Predictions, Simulation Lab, Replay, Research, and More (System, About).
   - **Active pill:** highlighted, slightly wider, and the highlight slides to the new tab (motion `layoutId`).
   - **Theme:** a Light/Dark toggle with the same sliding highlight.
-  - **Narrow windows:** the nav stays on one row. It reacts to the width the top row actually has (a container query on `.top`, not the window): below 1840 px the pills get tighter; below 1680 px inactive pills show only their icon, with the name on hover and for screen readers.
+  - **Narrow windows:** the nav stays on one row. It reacts to the width the top row actually has (a container query on `.top`, not the window): below 1840 px the pills get tighter; below 1680 px the pills drop their icons and the theme toggle shows icons only, but every pill keeps its text label; below 1240 px the title tab drops its small second line.
   - **Status button:** the round cube button left of the title opens connection, API key and role, and the 3D label mode. It stays open while the backend needs a key.
 - **Second row:** sub-pills per page. Sub-pages are URLs.
 - **System banners** (connection, model drift, replay) appear inside the frame, above the page.
 
 | URL | Page |
 |---|---|
-| `/` | Overview (the mockup): focus machine, line status and vitals, sub-pills (All machines, one per machine, Buffers `?show=buffers`, Data sources `?show=sources`), live twin preview, vibration, AI prediction, alerts, "About these predictions", timeline |
+| `/` | Overview: focus machine, line status and vitals, sub-pills (All machines, one per machine), live twin preview, AI prediction (with a visible "About these predictions" line), alerts, timeline |
 | `/twin` | Live Twin: the Three.js twin full size in glass, labels, Replay, machine strip |
 | `/machines`, `/machines/:id`, `/machines/:id/history` | Machine cards; machine page with details, commands, live charts or history |
 | `/predictions`, `/predictions/alerts` | AI Predictions: Predictions, Alerts |
 | `/lab`, `/lab/fault-injection` | Simulation Lab: What-if, Fault injection (says why when the source cannot inject) |
 | `/replay` | Replay: stored history, replay controls, timeline |
 | `/research`, `/research/:name` | The generated reports in `experiments/results/` (text, tables and plots exactly as written; no new numbers) |
-| `/system`, `/system/drift`, `/system/audit` | System: Data & Integration, Drift, Command audit |
+| `/system`, `/system/drift`, `/system/audit` | System: Data & Integration (with Buffers), Drift, Command audit |
 | `/about` | About |
 
 Overview is in the main bundle. Every other page loads on first visit (`pages/lazyPages.ts`).
@@ -139,7 +139,7 @@ Overview is in the main bundle. Every other page loads on first visit (`pages/la
 
 - **Pills:** the active top pill and sub-pill slide and resize to the new tab. Hovering lifts and brightens slightly.
 - **Pages:** a cross-fade on a page change. The leaving and the arriving page share one grid cell (`.routes`), so the old page fades out (200 ms) while the new one fades and slides up (320 ms); there is no blank frame and nothing jumps. Switching a sub-pill within a page does not fade the page. Cards follow with a short stagger. The lazy pages are preloaded 1.5 s after start, so a first visit shows no "Loading…". Nothing waits for an exit animation, so data is never held back.
-- **Theme switch:** background, colour and border cross-fade; the two background scenes cross-fade.
+- **Theme switch:** background, colour and border cross-fade, the background gradient and glows included.
 - **Live values:** KPI numbers glide to new values. Their accessible label and `data-value` carry the new value at once, and a missing value shows "–" immediately.
 - **Cards:** a soft hover lift with a stronger edge.
 - **Flow lines:** the dotted lines in the background and the twin preview drift slowly.
@@ -149,14 +149,14 @@ Overview is in the main bundle. Every other page loads on first visit (`pages/la
 
 ## 8. Charts
 
-- **Missing values are gaps, never zeros.** `spanGaps: false`; the Overview area chart breaks at nulls and hatches the gap; NO DATA bands appear on sensor charts.
+- **Missing values are gaps, never zeros.** `spanGaps: false`; NO DATA bands appear on sensor charts.
 - **No threshold lines,** because the backend provides no alarm limits (`docs/frontend.md`).
-- **Overview vibration:** the focus machine's last 15 minutes, measured values only (there is no forecast). The pink area is the data; the vertical line is the newest alert in the window; the footer shows the latest value and the change over the window.
 - **Sensor charts:** read their colours from the tokens at runtime (`charts/chartTheme.ts`), with alert markers and NO DATA bands (`charts/annotations.ts`).
 
 ## 9. 3D
 
-- **Live Twin page:** the Three.js engine with the dashboard palette and the opt-in realism (`sceneConfig.ts`: light rig, soft shadows, reflections, fog). The stage colours (`theme.ts` `ENGINE_THEME`) take the glass's cool hue: light `#DCDDE9` background, `#D0D1E0` floor, `#BFC1D4` grid; dark `#151A2C` / `#1B2034` / `#262C45`. The grid stays close to the floor so the machines carry the contrast.
+- **Live Twin page:** the Three.js engine with the dashboard palette and the opt-in realism (`sceneConfig.ts`: light rig, soft shadows, reflections, fog, factory hall). The stage colours (`theme.ts` `ENGINE_THEME`): light `#DCDDE9` background, `#CDCAC4` concrete floor; dark `#151A2C` / `#2A2D35`.
+- **Factory hall** (`engine/factory.ts`, `config.scene.factory`): concrete slabs with expansion joints, a yellow safety line and hatched keep-clear zones around the line, a walkway in front, back and side walls (mixed from the floor and background colours, so they follow the theme) with high windows, steel columns and roof beams, hanging lamps. **Props** (pallets with crates, a storage rack, cabinets, a forklift, bollards) can be switched off with "Props on/off" on Live Twin (kept in localStorage); that is also the fix if the 3D view runs slowly. The hall is decoration only: no labels, no data, never pickable, nothing casts a shadow, and prop colours are muted so none reads as a machine state. Repeated parts are instanced and textures are generated, so nothing is downloaded. Measured on this development machine's GPU with the frame cap off: about 820 fps with props, 970 without (Live Twin, 1600×900).
 - **Overview preview:** an SVG in the mockup's isometric style, driven by live data (`pages/overview/TwinPreview.tsx`). It is not a second engine.
   - **Models** (`pages/overview/isoModels.tsx`): conveyors with legs, side rails, a moving belt tread and boxes riding it; the CNC on its base inside a glass enclosure with corner posts, spindle head and control panel; the inspection station with a turntable, gantry, camera and scan beam. Each machine has a stack light whose lamp for its state is lit (pulsing for warning and fault) and a soft ground shadow. Belt, boxes, turntable and scan move only while the machine is RUNNING, and not at all under reduced motion.
   - **Layout** (`pages/overview/twinLayout.ts`): the line runs down and to the right along the isometric belt axis, so it uses the stage's height, and is scaled to fill the stage with room for the tags (up to 1.45×). A flat row is the fallback when it would come out larger.
@@ -165,7 +165,7 @@ Overview is in the main bundle. Every other page loads on first visit (`pages/la
 
 | Element | Where |
 |---|---|
-| "About these predictions" | Overview card (short version and link); full notes on AI Predictions and About |
+| "About these predictions" | Overview: a visible line under the AI prediction (short version and link); full notes on AI Predictions (open by default) and About |
 | "Most likely WARNING · cannot rule out FAULT" | Overview AI prediction card; Predictions table; machine page |
 | Purple "Unusual behaviour · cause unknown" | Overview alerts and prediction card; alert badges and row marker; timeline; chart markers; 3D whole-machine outline |
 | Reliability / DEGRADED badges | Overview prediction card; Predictions table; machine page; System → Drift |

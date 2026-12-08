@@ -31,7 +31,7 @@ export function ThemeToggle() {
             >
               {on && <motion.span layoutId="theme-active" className="toggle-highlight" transition={SLIDE} />}
               <Icon size={14} aria-hidden="true" />
-              <span>{label}</span>
+              <span className="toggle-text">{label}</span>
             </button>
           );
         })}

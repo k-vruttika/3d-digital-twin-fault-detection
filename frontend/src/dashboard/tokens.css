@@ -6,9 +6,9 @@
  * colour a literal #RRGGBB or rgb(r g b / a) / rgba(r,g,b,a) so it can parse it.
  */
 :root {
-  /* page behind the glass: warm greige gradient (the factory illustration sits on it) */
-  --page-from: #EFECE6;
-  --page-to: #C4BEB4;
+  /* page behind the glass: a soft blush-white to blue-white gradient; the glows sit on it */
+  --page-from: #F7F2F5;
+  --page-to: #E6E8F3;
   /* glass */
   --g-frame: rgba(255, 255, 255, 0.08);
   --g-surface: rgba(238, 238, 250, 0.18);
@@ -23,9 +23,10 @@
   --g-tint: rgba(150, 160, 255, 0.14);
   --g-sheen: rgba(255, 255, 255, 0.7);
   --g-edge-strong-tint: rgba(170, 180, 255, 0.6);
-  --glow-1: rgba(128, 150, 255, 0.34);
-  --glow-2: rgba(186, 150, 255, 0.28);
-  --glow-3: rgba(120, 196, 255, 0.24);
+  /* large blurred glows behind the glass: blush pink (#FFB3C7) and a soft blue */
+  --glow-1: rgba(255, 179, 199, 0.6);
+  --glow-2: rgba(147, 180, 255, 0.5);
+  --glow-3: rgba(255, 179, 199, 0.4);
   /* popovers (status panel, menus): opaque, since a blur nested inside another glass layer
      cannot reach the page behind it */
   --g-popover: #FAF9F6;
@@ -62,8 +63,9 @@
   --ok-dot: #4FA36B;
   --unusual-dot: #8B6FE0;
   --idle-dot: #8A8983;
-  /* worst-case backdrop the glass is checked against: the darkest page colour under the strongest glow */
-  --backdrop: #ADAFC8;
+  /* worst-case backdrop the glass is checked against: the darkest point of the page gradient
+     under the glows, two glows overlapping included (computed from the values above) */
+  --backdrop: #C4BEEC;
   --shadow-frame: 0 30px 80px rgba(0, 0, 0, 0.25);
   --shadow-lift: 0 14px 34px rgba(0, 0, 0, 0.14);
   --shadow-pill: 0 6px 18px rgba(0, 0, 0, 0.18);
@@ -101,8 +103,8 @@
 }
 
 :root[data-theme="dark"] {
-  --page-from: #2A2F38;
-  --page-to: #0E1014;
+  --page-from: #1E1B2B;
+  --page-to: #0F1018;
   --g-frame: rgba(18, 20, 36, 0.32);
   --g-surface: rgba(16, 18, 34, 0.24);
   --g-card: rgba(36, 40, 64, 0.44);
@@ -114,9 +116,9 @@
   --g-hover: rgba(70, 74, 112, 0.6);
   --g-tint: rgba(120, 130, 255, 0.12);
   --g-sheen: rgba(190, 200, 255, 0.14);
-  --glow-1: rgba(84, 104, 255, 0.3);
-  --glow-2: rgba(150, 90, 255, 0.24);
-  --glow-3: rgba(60, 160, 255, 0.18);
+  --glow-1: rgba(255, 179, 199, 0.16);
+  --glow-2: rgba(96, 130, 255, 0.22);
+  --glow-3: rgba(255, 179, 199, 0.1);
   --g-popover: #21243A;
   --ink: #F1F0EA;
   --muted: #A3A29C;
@@ -137,7 +139,8 @@
   --ok-dot: #6CBF86;
   --unusual-dot: #A891F0;
   --idle-dot: #A3A29C;
-  --backdrop: #364070;
+  /* dark: the lightest point of the page gradient under the glows (overlaps included) */
+  --backdrop: #4E466B;
   --shadow-frame: 0 30px 80px rgba(0, 0, 0, 0.45);
   --shadow-lift: 0 14px 34px rgba(0, 0, 0, 0.35);
   --shadow-pill: 0 6px 18px rgba(0, 0, 0, 0.35);

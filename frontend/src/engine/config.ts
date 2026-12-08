@@ -134,6 +134,68 @@ export interface SceneConfig {
   environment?: { intensity: number };
   /** Distance fog in the background colour; near / far are multiples of the framing distance. */
   fog?: { near: number; far: number };
+  /** A factory hall around the line instead of the plain floor and grid (engine/factory.ts). */
+  factory?: FactoryConfig;
+}
+
+/**
+ * The factory hall (decoration only: no labels, no data, never pickable, no shadows). Lengths in
+ * metres. The walls take the theme's floor colour mixed towards its background (`wallTone`).
+ */
+export interface FactoryConfig {
+  /** Hall floor beyond the line's footprint: to the sides, behind it (back wall) and in front. */
+  margin: { side: number; back: number; front: number };
+  wallHeight: number;
+  /** Lower wall band, a little darker. */
+  dadoHeight: number;
+  /** 0 = walls in the floor colour, 1 = in the background colour. */
+  wallTone: number;
+  /** Concrete slab size (the expansion joints repeat at this distance). */
+  slab: number;
+  /** Column spacing along the walls (one window per bay). */
+  bayWidth: number;
+  columnSize: number;
+  windows: { bottom: number; height: number; glow: number };
+  lamps: { spacing: number; drop: number; glow: number };
+  /** Yellow line around the line's footprint, this far out; and the walkway in front of it. */
+  markingInset: number;
+  lineWidth: number;
+  walkway: { offset: number; width: number };
+  /**
+   * Decorative production lines behind the real one: grey, static copies of its machines (no data,
+   * no labels, no motion, never pickable), `gap` apart between footprints. count 0 = none. `fade`
+   * mixes their greys towards the theme's floor in sRGB (0 = as configured, 1 = floor colour), so they stay
+   * in the background in both themes.
+   */
+  extraLines: { count: number; gap: number; fade: number };
+  /**
+   * Details on the real line: a cable tray above the back of each row with a drop to a control
+   * pedestal behind every machine (blank panel, no screen text), and a low guard fence behind the row.
+   */
+  details: { trayHeight: number; pedestalGap: number; fenceGap: number; fenceHeight: number; postSpacing: number };
+  /** Props, extra lines and line details shown at start (engine.setDecor switches them together). */
+  props: boolean;
+  /** Seed of the prop placement and the concrete texture (same seed, same hall). */
+  seed: number;
+  colors: {
+    safety: number;
+    walkway: number;
+    steel: number;
+    window: number;
+    lamp: number;
+    wood: number;
+    crate: number;
+    rack: number;
+    rackShelf: number;
+    cabinet: number;
+    forklift: number;
+    /** The decorative lines: body and darker base (neutral grey, never a state colour). */
+    ghost: number;
+    ghostDark: number;
+    pedestal: number;
+    /** The pedestals' blank front panel. */
+    panel: number;
+  };
 }
 
 export const DEFAULT_CONFIG: VisualConfig = {

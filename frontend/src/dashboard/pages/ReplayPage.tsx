@@ -44,7 +44,8 @@ export function ReplayPage() {
       <div className="grid grid-single grid-fill">
         <GlassCard
           title="History"
-          subtitle={rs.active ? "replay on · the whole dashboard shows the line as of the scrubbed time" : "stored history · enter replay to scrub through it"}
+          subtitle={rs.active ? "replay on" : undefined}
+          info={rs.active ? "The whole dashboard shows the line as of the scrubbed time." : "Stored history: enter replay to scrub through it."}
           className="span-all history-card"
         >
           <div className="card-tools">

@@ -1,5 +1,24 @@
 # LineTwin progress
 
+## UI redesign v3 (done, 2026-12-08; branch `ui-redesign-v3`)
+
+### What was built
+
+- **Full-screen glass frame** over a soft gradient with large blurred blush (#FFB3C7) and blue glows, so the frosted glass still shows (`shell.css`, `tokens.css`; the contrast check still passes in both themes).
+- **Decluttered pages:** text labels on all nav pills; helper subtitles moved into ⓘ tips (`ui/InfoTip.tsx`). The honesty items stay visible: "About these predictions" (also as a line under the Overview's AI prediction card), "cannot rule out …", "Unusual behaviour · cause unknown", reliability/DEGRADED badges, the drift banner, and the "simulation only" labels. The Overview is trimmed to the twin, the prediction and alerts; buffers moved to System.
+- **Factory hall** around the 3D line (`engine/factory.ts`, opt-in through `config.scene.factory`): concrete floor, safety markings, walkway, walls with windows, steel, lamps, and props.
+- **More lines:** grey decorative production lines behind the real one, with no data, no labels, no motion and never pickable; and details on the real line (cable tray, a control pedestal with a blank panel per machine, guard fence).
+- The Live Twin page's **Props on/off** chip hides the props, the extra lines and the details together (`localStorage` key `linetwin.props`).
+
+### How to run
+
+Unchanged: `uv run poe minimal` (or `uv run poe dev …`) plus `uv run poe frontend`. The new look is on every page; the hall is on Live Twin.
+
+### Known limitations
+
+- Speed: on a laptop GPU the twin page runs far above the 45 fps target (see `docs/frontend.md`). With software WebGL (headless test browsers) it is about 7 fps with the hall and about 8 without it, so the hall is not what makes software rendering slow.
+- **Dashboard screenshots partly regenerated.** 21 of the 25 images in `experiments/results/frontend_screenshots/dashboard/` show the new design. `summary.json` was not updated, because the run did not pass. Four images still show the old design, because they come from screenshot specs that fail: `command_confirm_stop`, `command_result` (from `shots-dev.spec.ts`) and `prediction_drift`, `alerts_drift` (from `shots-demo.spec.ts`). The dev spec fails the same way on `77d48a0`, before this redesign: the STOP click on CNC-01 in FAULT never completes, although the button is visible, enabled and stable. The demo spec's failure (opening CNC-01 from the Machines page after the what-if step) was not checked on the older commit. TODO: fix both specs, then rerun `uv run poe screenshots`.
+
 ## Phase 11: Live intelligence in the twin (done, 2026-11-20; starts Milestone C)
 
 ### Part C (done, 2026-11-20): display fixes, what-if, drift, demo scenarios, e2e, docs

@@ -5,13 +5,14 @@
  * badge) and the unusual-behaviour flag. When no prediction can be shown, the gate says why.
  */
 import { Clock } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import { useModel } from "../../context.ts";
 import { confidenceText, gateView, inferenceOffText, predictionAt, topClass, ttfText } from "../../state/predictions.ts";
 import { useStore } from "../../state/store.ts";
 import { GlassCard } from "../../ui/GlassCard.tsx";
 import { Tag } from "../../ui/Tag.tsx";
-import { humanize } from "./overviewModel.ts";
+import { humanize, shortModel } from "./overviewModel.ts";
 
 export function PredictionCard({ focus }: { focus: string }) {
   const model = useModel();
@@ -26,10 +27,17 @@ export function PredictionCard({ focus }: { focus: string }) {
   const gate = gateView(inference, mode, focus, machines[focus]?.state ?? null, p, asOf, model.predictionStaleMs());
   const show = gate.status === "predict" && p !== null;
   const reliability = show ? p.reliability : null;
-  const subtitle = `+${String(primary)} s horizon${reliability === null ? "" : ` · reliability ${reliability}`}`;
+  // the horizon and the reliability stay visible (reliability is one of the honesty items)
+  const subtitle = `+${String(primary)} s ahead${reliability === null ? "" : ` · reliability ${reliability}`}`;
 
   return (
-    <GlassCard title="AI prediction" subtitle={subtitle} action={{ to: "/predictions", label: "All predictions", icon: <Clock size={16} /> }} testId="overview-prediction">
+    <GlassCard
+      title="AI prediction"
+      subtitle={subtitle}
+      info="The most likely state of the focus machine at the horizon, with its calibrated probability; the conformal set says which other states cannot be ruled out."
+      action={{ to: "/predictions", label: "All predictions", icon: <Clock size={16} /> }}
+      testId="overview-prediction"
+    >
       {info !== null && !info.enabled ? (
         <p className="empty" data-testid="overview-prediction-off">
           {inferenceOffText(info.reason ?? null)}
@@ -78,6 +86,26 @@ export function PredictionCard({ focus }: { focus: string }) {
           )}
         </>
       )}
+      <AboutLine />
     </GlassCard>
+  );
+}
+
+/**
+ * The short, always-visible "About these predictions" (never behind a tooltip): what the model was
+ * trained on and that early warning on real machines was not shown. The full notes are on AI Predictions.
+ */
+function AboutLine() {
+  const model = useModel();
+  const info = useStore(model.inference)?.inference ?? null;
+  const name = shortModel(info?.modelVersion ?? info?.model ?? null);
+  return (
+    <p className="about-line" data-testid="about-line">
+      <strong>About these predictions:</strong> {name === null ? "trained" : `${name}, trained`} on simulator data only; early
+      warning on real machines was not shown.{" "}
+      <Link className="text-link" to="/predictions">
+        All notes →
+      </Link>
+    </p>
   );
 }

@@ -10,6 +10,8 @@ export interface EngineHandle extends EngineLike {
   resize(): void;
   /** Keep the line clear of the HUD (optional: test engines may not implement it). */
   setViewInsets?(insets: ViewInsets): void;
+  /** Factory props on or off (optional: test engines may not implement it). */
+  setDecor?(on: boolean): void;
   dispose(): void;
   readonly labelMode: LabelMode;
 }

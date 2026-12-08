@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useServices } from "../context.ts";
+import { decorStore, useDecor } from "../decor.ts";
 import type { EngineHandle } from "../engineFactory.ts";
 import { useStore } from "../state/store.ts";
 import { ENGINE_THEME, themeStore, useTheme } from "../theme.ts";
@@ -16,6 +17,7 @@ export function TwinView() {
   const [error, setError] = useState<string | null>(null);
   const ready = useStore(model.engineReady);
   const theme = useTheme();
+  const decor = useDecor();
   const mode = useStore(model.modeStore);
 
   useEffect(() => {
@@ -30,6 +32,7 @@ export function TwinView() {
           return;
         }
         engineRef.current = engine;
+        engine.setDecor?.(decorStore.get());
         engine.setTheme(ENGINE_THEME[themeStore.get()]);
         const detach = model.attachEngine(engine);
         const off = engine.on("select", ({ machineId }) => {
@@ -58,6 +61,10 @@ export function TwinView() {
   useEffect(() => {
     engineRef.current?.setTheme(ENGINE_THEME[theme]);
   }, [theme]);
+
+  useEffect(() => {
+    engineRef.current?.setDecor?.(decor);
+  }, [decor]);
 
   return (
     <div className="twin" ref={ref} data-testid="twin-view" data-mode={mode} aria-label="3D view of the line" role="region">

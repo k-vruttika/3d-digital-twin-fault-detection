@@ -10,7 +10,7 @@ export function AboutPage() {
   return (
     <Page testId="page-about">
       <div className="grid grid-two">
-        <GlassCard title="LineTwin" subtitle="3D digital twin · line 1">
+        <GlassCard title="LineTwin" info="A 3D digital twin of production line 1, driven by live machine data.">
           <p className="note">
             A desktop 3D digital twin of a small production line: conveyor → CNC → inspection station → output conveyor, with buffers between
             them. A physics-based simulator produces the machine data. The twin ingests it from interchangeable sources (JSON/CSV file replay,

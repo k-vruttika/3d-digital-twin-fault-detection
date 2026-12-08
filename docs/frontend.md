@@ -87,6 +87,8 @@ Adding a machine to the YAML adds it to the scene after a backend restart. The W
 
 All geometry is procedural (`engine/geometry/`): unit geometries are shared and scaled per mesh, rollers and parts use `InstancedMesh`, and the belt is a `DataTexture` whose offset scrolls.
 
+**Factory hall** (optional, `config.scene.factory`, `engine/factory.ts`; the dashboard turns it on in `sceneConfig.ts`): instead of the plain floor and grid, a hall around the line's footprint: a concrete floor (a generated `DataTexture` repeated per slab, so the joints line up), a yellow safety line with hatched keep-clear zones, a walkway, one-sided walls facing in (orbiting outside never hides the line) with high windows, steel columns and roof beams, hanging lamps, and a switchable props group. The props group holds pallets, crates, a storage rack, cabinets, a forklift and bollards; **decorative extra lines** (`extraLines`, three in the dashboard): full copies of the real machine models (the engine passes its own `buildMachine` to the hall as `HallContext.ghost`) standing behind the real line, with a few static parts on their belts. `greyOut` turns every material into a neutral grey faded towards the theme's floor colour, removes any glow and makes every mesh unpickable with no part tag. They have no data, no labels, no motion and no state colour, so they cannot be mistaken for machines; without a ghost builder (unit tests) they fall back to simple grey boxes; and **line details** (`details`): a cable tray above the back of each row with a drop to a control pedestal (blank panel, no screen text) behind every machine, and a low guard fence. It is all decoration: never pickable, no shadows cast, no labels, muted colours that cannot read as a machine state, and seeded (the same line always gets the same hall). Repeated parts are instanced; the decorative machine copies are real models, so the three lines add about 200 meshes (the whole scene has about 370) while the props are on. The Live Twin page's **Props on/off** chip (`engine.setDecor`, saved in `localStorage` as `linetwin.props`) hides the props, extra lines and details together, leaving the bare hall; measured on a laptop GPU (Chromium, D3D11, frame cap off) the twin page ran at about 450–470 fps with the props on (three detailed decorative lines) and about 950 with them off, far above the 45 fps target.
+
 | Kind | Model | Config parts |
 |---|---|---|
 | CONVEYOR | frame, legs, rollers, textured belt with end drums, motor | `belt`, `motor`, `bearing` |
@@ -156,6 +158,7 @@ engine.setPrediction(prediction);
 engine.highlightParts("CNC-01", [{ part: "spindle_bearing", intensity: 0.8 }]);   // [] clears
 engine.setMode("live" | "replay");
 engine.setLabelMode("auto" | "all");           // label declutter (see Labels)
+engine.setDecor(false);                        // factory props, extra lines and line details off (only with config.scene.factory)
 engine.setTheme({ background, replayBackground, floor, grid });
 engine.setConnected(false);                    // shows "link lost"
 const off = engine.on("select", ({ machineId }) => ...);   // also "hover": target, tooltip, x, y
@@ -218,7 +221,7 @@ The backend URL comes from `VITE_LINETWIN_API_URL` (default `http://127.0.0.1:80
 
 ### Layout (v2 "Blush glass", [ADR 0032](adr/0032-dashboard-routes-glass-ui.md), rules in [DESIGN.md](../DESIGN.md))
 
-One frosted-glass frame sits over a full-screen factory illustration.
+One full-screen frosted-glass frame sits over a soft gradient with large blurred blush and blue glows.
 
 - **Top row:**
   - the title tab, with the status button for connection, API key and role, and the 3D label mode;
@@ -232,7 +235,7 @@ Every page is a real URL (`react-router-dom`):
 
 | URL | Page | What it holds |
 |---|---|---|
-| `/` | Overview | focus machine and vitals; sub-pills for the focus (All machines, one per machine), Buffers (`?show=buffers`) and Data sources (`?show=sources`); live twin preview (SVG, live tags); vibration (last 15 min, measured); AI prediction; alerts; "About these predictions"; timeline |
+| `/` | Overview | only what matters at a glance: line status and the focus machine's vitals; sub-pills for the focus (All machines, one per machine); live twin preview (SVG, live tags); AI prediction with a visible "About these predictions" line; alerts; timeline |
 | `/twin` | Live Twin | the 3D view; key / all labels; Replay; the machine strip: state badge, root cause ("BLOCKED by CNC-01"), DQ flag, active alert count, buffer status between machines |
 | `/machines` | Machines | one card per machine: state, key readings, +30 s prediction, alerts |
 | `/machines/:id` (`/history`) | Machine | details (state with reason, readings with units, data quality, active alerts), commands, live charts or stored history |
@@ -240,12 +243,13 @@ Every page is a real URL (`react-router-dom`):
 | `/lab`, `/lab/fault-injection` | Simulation Lab | what-if; scenario injection (simulation only; without the capability the page says why) |
 | `/replay` | Replay | stored history of a machine, Replay, timeline |
 | `/research`, `/research/:name` | Research | the generated reports in `experiments/results/`, read at build time |
-| `/system`, `/system/drift`, `/system/audit` | System | sources and ingestion; drift notices and reliability per machine; the line's command audit |
+| `/system`, `/system/drift`, `/system/audit` | System | sources and ingestion, and the buffers (inferred from neighbour states); drift notices and reliability per machine; the line's command audit |
 | `/about` | About | the project and the model card |
 
 - **Loading:** Overview is in the main bundle; the other pages load on first visit (`pages/lazyPages.ts`).
-- **Widths:** the frame fills the viewport height evenly; the Overview grid has three columns, two below 1280 px and one below 900 px.
-- **Themes:** CSS tokens on `:root[data-theme]` (`tokens.css`), kept in localStorage. The 3D scene follows the theme (`engine.setTheme`), and the two background scenes cross-fade.
+- **Widths:** the frame fills the whole viewport; the Overview grid is twin | prediction + alerts, one column below 1000 px.
+- **Helper text:** card subtitles that only explain the card sit behind an ⓘ (`ui/InfoTip.tsx`, hover or focus). The honesty items never do: "About these predictions", the "cannot rule out …" wording, "Unusual behaviour · cause unknown", reliability / DEGRADED, the drift banner and "simulation only" stay visible.
+- **Themes:** CSS tokens on `:root[data-theme]` (`tokens.css`), kept in localStorage. The 3D scene follows the theme (`engine.setTheme`), and the background gradient and glows cross-fade.
 - **Contrast:** `scripts/check-contrast.mjs` (part of `npm test`) checks the glass against WCAG AA.
 - **Motion:** `motion`, 150–350 ms ease-out (sliding pill highlights, page and card entry, KPI numbers). It never delays data and respects `prefers-reduced-motion`.
 - **Keyboard:**
@@ -365,7 +369,7 @@ Live predictions from the backend's inference service (ADR 0030; `uv run poe dev
 - **Gate texts instead of a prediction:** "No prediction (machine stopped)", "No prediction (machine waiting)", "Warming up (n/30 s of running data)", "Predictions unavailable (inference not ready)", "No recent prediction". A prediction older than the backend's `predictionStaleS` (5 s, relative to the newest data on screen) is never shown as current.
 - **Selected machine:** the alarm, the top three attributions as `sensor → part (weight)` with the window they explain (`attributionsTs`; explanations run beside the prediction path, so the window can be slightly older than the prediction), and the autoencoder score against its threshold ("above threshold · cause unknown"). Once the machine stops or waits it shows the gate text instead, never the last alarm or score.
 - **Model line:** the inference state (`ready`, `starting`, ...) and the model version, e.g. `linetwin-gru v1 (gru seed 0) + linetwin-autoencoder v1 (autoencoder seed 0)`.
-- **"About these predictions"** (collapsed): the models were trained, validated and calibrated on simulator data only; Phase 10 did not demonstrate early warning on real machines; the coverage of the sets; what the alarm, unusual behaviour and highlights mean; plus the bundle's model card.
+- **"About these predictions"** (open by default; the reader can fold it): the models were trained, validated and calibrated on simulator data only; Phase 10 did not demonstrate early warning on real machines; the coverage of the sets; what the alarm, unusual behaviour and highlights mean; plus the bundle's model card.
 - **Details panel:** one line with the +30 s prediction (`PredictionSummary`) or the gate text.
 - **Drift banner (`DriftBanner.tsx`):** while any machine has an active `model_drift` alert, a banner names the machines and shows the backend's message (channel, PSI against its alert level, since when). The machine's predictions show reliability DEGRADED. "About these predictions" explains that drift is measured on speed and load only.
 - **Alerts panel:** inference kinds have badges (`AlertKindBadge`): `predicted WARNING`, `predicted FAULT`, `model drift`, and `unusual behaviour · cause unknown` in purple with a tinted row.

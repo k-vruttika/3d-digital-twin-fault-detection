@@ -1,7 +1,7 @@
 /**
  * The last `windowS` seconds of event time for one machine: prefilled from `/history` (raw), then
  * fed from the stream. Readings arrive outside React (model.onReading) and are flushed into state
- * at most once per animation frame. Used by the live charts and the Overview vibration card. The
+ * at most once per animation frame. Used by the live charts on the machine page. The
  * prefill waits for the first data (an early mount would have nothing to anchor it on).
  */
 import { useEffect, useRef, useState } from "react";
