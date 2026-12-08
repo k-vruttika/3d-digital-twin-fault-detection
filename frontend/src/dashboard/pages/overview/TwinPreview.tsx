@@ -9,6 +9,7 @@ import type { KeyboardEvent } from "react";
 
 import type { LineResponse, MachineState } from "../../../api/types.ts";
 import { useModel } from "../../context.ts";
+import { usePauseOffscreen } from "../../graphics.ts";
 import { gateView, predictionAt, topClass } from "../../state/predictions.ts";
 import { useStore } from "../../state/store.ts";
 import { toneOfState } from "../../shell/nav.ts";
@@ -35,6 +36,8 @@ export function TwinPreview({ line, focus, onSelect }: { line: LineResponse; foc
   const inference = useStore(model.inference);
   const mode = useStore(model.modeStore);
   const asOf = useStore(model.asOf);
+  // belts, scan beams and the flow line stop animating while the preview is scrolled out of view
+  const stage = usePauseOffscreen<HTMLDivElement>();
   const placed = placeMachines(line);
   const primary = model.primaryHorizonS();
   const staleMs = model.predictionStaleMs();
@@ -82,7 +85,7 @@ export function TwinPreview({ line, focus, onSelect }: { line: LineResponse; foc
   };
 
   return (
-    <div className="stage" data-testid="twin-preview">
+    <div className="stage" data-testid="twin-preview" ref={stage}>
       <svg viewBox={`0 0 ${String(W)} ${String(H)}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Line ${line.lineId}: ${raw.map((r) => r.text).join(", ")}`}>
         <path className="flow-line" d={flow} />
         {ringTone !== null && focusInfo !== undefined && (

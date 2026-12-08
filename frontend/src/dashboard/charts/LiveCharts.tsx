@@ -17,7 +17,7 @@ function MachineLiveCharts({ id, line }: { id: string; line: LineResponse }) {
   const model = useModel();
   const mode = useStore(model.modeStore);
   const cfg = model.cfg;
-  const readings = useRecentReadings(id, cfg.liveWindowS);
+  const readings = useRecentReadings(id, cfg.liveWindowS, cfg.liveRefreshMs);
   const markers = useAlertMarkers(id);
 
   const sensors = useMemo(() => (line.machines.find((m) => m.id === id)?.sensors ?? []) as SensorField[], [line, id]);

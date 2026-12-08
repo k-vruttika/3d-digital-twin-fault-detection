@@ -1,7 +1,7 @@
 /**
  * The last `windowS` seconds of event time for one machine: prefilled from `/history` (raw), then
  * fed from the stream. Readings arrive outside React (model.onReading) and are flushed into state
- * at most once per animation frame. Used by the live charts on the machine page. The
+ * at most once every `refreshMs` (DashboardConfig.liveRefreshMs). Used by the live charts on the machine page. The
  * prefill waits for the first data (an early mount would have nothing to anchor it on).
  */
 import { useEffect, useRef, useState } from "react";
@@ -19,7 +19,7 @@ function merge(older: readonly Reading[], newer: readonly Reading[], windowS: nu
   return trimWindow([...keep, ...newer], windowS);
 }
 
-export function useRecentReadings(id: string, windowS: number): Reading[] {
+export function useRecentReadings(id: string, windowS: number, refreshMs: number): Reading[] {
   const model = useModel();
   const rest = useRest();
   const [readings, setReadings] = useState<Reading[]>([]);
@@ -27,12 +27,12 @@ export function useRecentReadings(id: string, windowS: number): Reading[] {
   // arrived (Overview, before the key is applied) prefills once the first data is there.
   const started = useStore(model.asOf) !== null;
   const pending = useRef<Reading[]>([]);
-  const frame = useRef<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     const flush = (): void => {
-      frame.current = null;
+      timer.current = null;
       const batch = pending.current;
       pending.current = [];
       if (batch.length > 0) setReadings((prev) => trimWindow([...prev, ...batch], windowS));
@@ -40,10 +40,7 @@ export function useRecentReadings(id: string, windowS: number): Reading[] {
     const off = model.onReading((r) => {
       if (r.machineId !== id || model.mode !== "live") return;
       pending.current.push(r);
-      if (frame.current === null) {
-        frame.current =
-          typeof requestAnimationFrame === "function" ? requestAnimationFrame(flush) : (setTimeout(flush, 16) as unknown as number);
-      }
+      timer.current ??= setTimeout(flush, refreshMs);
     });
     // Prefill with the last window before the newest reading we know of (event time).
     const latest = model.machines.get()[id]?.reading?.ts ?? model.asOf.get();
@@ -62,10 +59,11 @@ export function useRecentReadings(id: string, windowS: number): Reading[] {
     return () => {
       cancelled = true;
       off();
-      if (frame.current !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame.current);
-      frame.current = null;
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = null;
+      pending.current = [];
     };
-  }, [id, model, rest, windowS, started]);
+  }, [id, model, rest, windowS, refreshMs, started]);
 
   return readings;
 }

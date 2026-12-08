@@ -86,8 +86,6 @@
   padding: 0 34px 0 18px;
   border-radius: var(--r-surface) var(--r-surface) 0 0;
   background: var(--g-surface);
-  backdrop-filter: blur(6px) saturate(130%);
-  -webkit-backdrop-filter: blur(6px) saturate(130%);
 }
 
 .brand h1 {
@@ -261,8 +259,6 @@
   background: var(--g-card);
   color: var(--ink);
   cursor: pointer;
-  backdrop-filter: var(--blur-card);
-  -webkit-backdrop-filter: var(--blur-card);
 }
 
 .icon-button {
@@ -333,8 +329,6 @@
   padding: 30px 34px 26px;
   border-radius: 0 var(--r-surface) var(--r-surface) var(--r-surface);
   background: var(--g-surface);
-  backdrop-filter: blur(6px) saturate(130%);
-  -webkit-backdrop-filter: blur(6px) saturate(130%);
   overflow-y: auto;
 }
 
@@ -366,8 +360,6 @@
   border-radius: var(--r-card);
   border: 1px solid var(--g-edge);
   background: var(--g-card);
-  backdrop-filter: var(--blur-card);
-  -webkit-backdrop-filter: var(--blur-card);
   text-decoration: none;
 }
 
@@ -446,8 +438,6 @@
   border-radius: 999px;
   border: 1px solid var(--g-edge);
   background: var(--g-card);
-  backdrop-filter: var(--blur-card);
-  -webkit-backdrop-filter: var(--blur-card);
   color: var(--ink);
   font-size: 12.5px;
   text-decoration: none;
@@ -539,8 +529,6 @@
   border: 1px solid var(--g-edge);
   background: linear-gradient(150deg, var(--g-tint) 0%, transparent 55%), var(--g-card);
   box-shadow: inset 0 1px 0 var(--g-sheen);
-  backdrop-filter: var(--blur-card);
-  -webkit-backdrop-filter: var(--blur-card);
   color: var(--ink);
   text-decoration: none;
 }
@@ -1214,8 +1202,6 @@ a.alert-row:hover {
   border-radius: 999px;
   border: 1px solid var(--g-edge);
   background: var(--g-card);
-  backdrop-filter: var(--blur-card);
-  -webkit-backdrop-filter: var(--blur-card);
 }
 
 .tl-menu-anchor {
@@ -1703,4 +1689,56 @@ table.audit {
   .belt-item {
     opacity: 1;
   }
+}
+
+/* ================================================================== graphics mode (graphics.ts) */
+/* endless animations pause while the tab is hidden or their element is off-screen */
+html[data-hidden] *,
+html[data-hidden] *::before,
+html[data-hidden] *::after,
+[data-offscreen],
+[data-offscreen] * {
+  animation-play-state: paused !important;
+}
+
+/* lite: same colours and layout; solid semi-transparent fills instead of blur, no endless animations */
+html[data-graphics="lite"] *,
+html[data-graphics="lite"] *::before,
+html[data-graphics="lite"] *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-graphics="lite"] .app-bg::after,
+html[data-graphics="lite"] .flow-line,
+html[data-graphics="lite"] .pulse,
+html[data-graphics="lite"] .belt-tread,
+html[data-graphics="lite"] .belt-item,
+html[data-graphics="lite"] .turntable-ring,
+html[data-graphics="lite"] .iso-model.running .scan-beam {
+  animation: none;
+}
+
+html[data-graphics="lite"] .belt-item {
+  opacity: 1;
+}
+
+/* lite: the background glows stay as plain soft gradients (no 40px blur filter over the whole
+   viewport) and the big soft shadows become tight ones: both are costly to rasterise without a GPU */
+html[data-graphics="lite"] .app-bg::after {
+  filter: none;
+}
+
+html:root[data-graphics="lite"] {
+  --shadow-frame: 0 2px 6px rgba(0, 0, 0, 0.2);
+  --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.16);
+  --shadow-pill: 0 1px 4px rgba(0, 0, 0, 0.16);
+}
+
+html[data-graphics="lite"] .pill:hover,
+html[data-graphics="lite"] .sp:hover,
+html[data-graphics="lite"] .card:hover,
+html[data-graphics="lite"] .idcard:hover,
+html[data-graphics="lite"] a.alert-row:hover {
+  transform: none;
 }

@@ -222,6 +222,42 @@ describe("StreamClient reconnect", () => {
     expect(t.sockets).toHaveLength(2);
   });
 
+  it("any frame after a ping proves the link alive, not only the pong", () => {
+    const t = setup({ heartbeatMs: 1000, heartbeatTimeoutMs: 500 });
+    t.client.connect();
+    t.handshake();
+    vi.advanceTimersByTime(1000);
+    expect(t.last().sent.at(-1)).toEqual({ type: "ping" });
+    t.last().receive({ type: "dropped", data: { count: 1 } }); // data, no pong yet
+    vi.advanceTimersByTime(500);
+    expect(t.client.status).toBe("live");
+    expect(t.sockets).toHaveLength(1);
+  });
+
+  it("a late pong deadline (blocked page) is checked once more before the link counts as lost", () => {
+    const t = setup({ heartbeatMs: 1000, heartbeatTimeoutMs: 500 });
+    t.client.connect();
+    t.handshake();
+    vi.advanceTimersByTime(1000); // ping
+    // the page is blocked for 3 s: the clock moves on, the deadline timer has not run yet
+    vi.setSystemTime(Date.now() + 3000);
+    vi.advanceTimersByTime(500); // the deadline fires late: re-check instead of reconnecting
+    expect(t.client.status).toBe("live");
+    t.last().receive({ type: "pong", data: {} }); // the queued pong arrives
+    vi.advanceTimersByTime(500); // the next ping goes out on schedule
+    expect(t.last().sent.at(-1)).toEqual({ type: "ping" });
+    expect(t.client.status).toBe("live");
+    expect(t.sockets).toHaveLength(1);
+
+    // a really dead link is still detected: late deadline, then nothing within the re-check
+    vi.setSystemTime(Date.now() + 3000);
+    vi.advanceTimersByTime(500); // late: re-check
+    expect(t.client.status).toBe("live");
+    vi.advanceTimersByTime(500); // still nothing: lost
+    expect(t.sockets[0]?.closed?.code).toBe(4000);
+    expect(t.client.status).toBe("reconnecting");
+  });
+
   it("close() stops reconnecting and leaves no timers", () => {
     const t = setup({ heartbeatMs: 1000 });
     t.client.connect();

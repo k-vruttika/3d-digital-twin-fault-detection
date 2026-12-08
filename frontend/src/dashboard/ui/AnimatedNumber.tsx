@@ -1,20 +1,15 @@
 /**
  * A KPI number that glides to a new value instead of jumping (250 ms, ease-out). The data is never
  * held back: the element's accessible label and `data-value` carry the new value at once, a
- * missing value shows "–" immediately, and with prefers-reduced-motion the number simply changes.
+ * missing value shows "–" immediately, and in lite graphics mode (on by default with
+ * prefers-reduced-motion, graphics.ts) the number simply changes.
  */
 import { useEffect, useRef, useState } from "react";
 
+import { motionReduced } from "../graphics.ts";
+
 const DURATION_MS = 250;
 const easeOut = (t: number): number => 1 - (1 - t) ** 3;
-
-function reducedMotion(): boolean {
-  try {
-    return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  } catch {
-    return false;
-  }
-}
 
 export function AnimatedNumber({ value, decimals, testId }: { value: number | null; decimals: number; testId?: string }) {
   const [shown, setShown] = useState<number | null>(value);
@@ -23,7 +18,7 @@ export function AnimatedNumber({ value, decimals, testId }: { value: number | nu
 
   useEffect(() => {
     const start = from.current;
-    if (value === null || start === null || typeof requestAnimationFrame !== "function" || reducedMotion()) {
+    if (value === null || start === null || typeof requestAnimationFrame !== "function" || motionReduced()) {
       from.current = value;
       setShown(value);
       return;

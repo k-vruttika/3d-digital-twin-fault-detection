@@ -153,9 +153,10 @@
   /* type */
   --font-ui: "General Sans", "Satoshi", "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
-  /* glass blur (prompt: blur(18px) saturate(140%)) */
-  --blur-frame: blur(18px) saturate(140%);
-  --blur-card: blur(20px);
+  /* glass blur: only on the main frame (.frame), never nested inside another blurred layer; every
+     surface inside the frame is a solid semi-transparent fill. 10px (was 18px) keeps the frosted
+     look at a fraction of the raster cost; lite graphics mode (graphics.ts) drops it entirely. */
+  --blur-frame: blur(10px) saturate(140%);
   /* radii (mockup) */
   --r-frame: 44px;
   --r-surface: 32px;

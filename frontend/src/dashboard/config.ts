@@ -10,6 +10,9 @@ export interface DashboardConfig {
   connectionTickMs: number;
   /** Live chart window (event-time seconds before the newest reading). */
   liveWindowS: number;
+  /** Live charts redraw at most this often (ms): new readings are batched in between. Redrawing on
+   * every frame buys nothing on a minutes-wide chart and can saturate a software-rendered GPU. */
+  liveRefreshMs: number;
   /** A gap longer than this many median sample intervals breaks a chart line. */
   gapFactor: number;
   /** Sample interval assumed when a series has too few points to measure it. */
@@ -50,6 +53,7 @@ export const DASHBOARD_CONFIG: DashboardConfig = {
   linkLostAfterMs: 5_000,
   connectionTickMs: 500,
   liveWindowS: 300,
+  liveRefreshMs: 500,
   gapFactor: 3,
   fallbackIntervalS: 1,
   rawMaxSpanS: 30 * 60,

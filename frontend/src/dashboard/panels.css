@@ -1030,9 +1030,8 @@ details.about li + li {
   padding: 22px;
   border-radius: var(--r-card);
   border: 1px solid var(--g-edge);
-  background: var(--g-card2);
-  backdrop-filter: var(--blur-frame);
-  -webkit-backdrop-filter: var(--blur-frame);
+  /* opaque like the popovers: a blur here would sit on top of the frame's blur */
+  background: var(--g-popover);
   box-shadow: var(--shadow-frame);
 }
 

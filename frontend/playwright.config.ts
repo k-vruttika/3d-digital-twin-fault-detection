@@ -22,6 +22,11 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL,
     browserName: "chromium",
     viewport: { width: 1280, height: 800 },
+    // Reduced motion turns on the dashboard's Lite graphics mode (src/dashboard/graphics.ts): solid
+    // backgrounds instead of glass blur, no endless animations, no number tweens. Under software
+    // WebGL (below) the glass re-rasterises on every update, saturates the GPU process and stalls
+    // the page for seconds at a time, so clicks time out.
+    reducedMotion: "reduce",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     launchOptions: {

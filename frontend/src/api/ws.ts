@@ -78,6 +78,8 @@ export class StreamClient {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private pongTimer: ReturnType<typeof setTimeout> | null = null;
+  /** When the last frame arrived (Date.now): any frame proves the link is alive. */
+  private lastFrameAt = 0;
   private snapshots = 0;
   private stopped = false;
   private machines: string[] | null;
@@ -158,6 +160,13 @@ export class StreamClient {
     };
     socket.onmessage = (ev) => {
       if (socket !== this.socket) return;
+      // Any frame proves the link is alive, not only the pong: a pong queued behind data on a
+      // busy page must not count as a lost link.
+      this.lastFrameAt = Date.now();
+      if (this.pongTimer !== null) {
+        clearTimeout(this.pongTimer);
+        this.pongTimer = null;
+      }
       this.handle(ev.data);
     };
     socket.onclose = (ev) => {
@@ -250,14 +259,32 @@ export class StreamClient {
     this.heartbeatTimer = setInterval(() => {
       if (this.pongTimer !== null) return; // still waiting for the previous pong
       this.send({ type: "ping" });
+      const pingedAt = Date.now();
       this.pongTimer = setTimeout(() => {
-        this.pongTimer = null;
-        const socket = this.socket;
-        // A half-open socket may never deliver a close event: treat it as lost now.
-        this.lost(CLOSE_HEARTBEAT, "heartbeat timeout");
-        socket?.close(CLOSE_HEARTBEAT, "heartbeat timeout");
+        this.pongDue(pingedAt, timeout, false);
       }, timeout);
     }, every);
+  }
+
+  /**
+   * The pong deadline passed. Lost only if no frame arrived since the ping. A timer that fires
+   * late (by half the timeout or more) means the page itself was blocked: frames may be waiting
+   * behind this timer, so check once more after another timeout before declaring the link lost.
+   */
+  private pongDue(pingedAt: number, timeout: number, rechecked: boolean): void {
+    this.pongTimer = null;
+    if (this.lastFrameAt >= pingedAt) return;
+    const late = Date.now() - pingedAt - timeout;
+    if (!rechecked && late >= timeout / 2) {
+      this.pongTimer = setTimeout(() => {
+        this.pongDue(pingedAt, timeout, true);
+      }, timeout);
+      return;
+    }
+    const socket = this.socket;
+    // A half-open socket may never deliver a close event: treat it as lost now.
+    this.lost(CLOSE_HEARTBEAT, "heartbeat timeout");
+    socket?.close(CLOSE_HEARTBEAT, "heartbeat timeout");
   }
 
   private clearTimers(): void {

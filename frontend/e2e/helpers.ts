@@ -117,9 +117,14 @@ export async function applyKey(page: Page, key: string): Promise<void> {
   if ((await page.getByTestId("status-panel").count()) === 0) await page.getByTestId("status-button").click();
   await page.locator("#api-key").fill(key);
   await page.getByRole("button", { name: "Apply" }).click();
-  // once a key is accepted the panel no longer has to stay open: open it to read the role
-  await expect(page.getByTestId("status-button")).toBeVisible();
-  if ((await page.getByTestId("status-panel").count()) === 0) await page.getByTestId("status-button").click();
+  // Once the key is accepted the panel no longer has to stay open and closes by itself (with a
+  // short exit animation). Wait for that to settle: the button reports the connected stream, then
+  // open the panel (only if it is really closed: aria-expanded, not a panel still fading out) and
+  // wait for it before reading the role.
+  const button = page.getByTestId("status-button");
+  await expect(button).toHaveAttribute("aria-label", /\(connected\)/, { timeout: 30_000 });
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  await expect(page.getByTestId("status-panel")).toBeVisible();
   await expect(page.getByTestId("role")).toContainText("operator", { timeout: 30_000 });
   await expect(page.getByTestId("connection-pill")).toContainText("Connected", { timeout: 30_000 });
   await page.keyboard.press("Escape");
