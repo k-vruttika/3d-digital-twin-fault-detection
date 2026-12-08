@@ -40,3 +40,13 @@ export function createStore<T>(initial: T): Store<T> {
 export function useStore<T>(store: Store<T>): T {
   return useSyncExternalStore(store.subscribe, store.get, store.get);
 }
+
+/**
+ * A slice of a store: the component re-renders only when `select` returns a different value
+ * (Object.is), not on every change of the store. `select` must return a primitive or a value
+ * kept from the state (never a fresh object or array), or React would re-render forever.
+ */
+export function useStoreSelector<T, S>(store: Store<T>, select: (value: T) => S): S {
+  const get = (): S => select(store.get());
+  return useSyncExternalStore(store.subscribe, get, get);
+}

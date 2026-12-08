@@ -1,5 +1,17 @@
 # LineTwin progress
 
+## Fix: dev-mode STOP e2e test (done, 2026-12-08; branch `fix-stop-e2e`)
+
+`tests/test_phase6_e2e_dev.py` passes again (215 s, Windows, Docker services up). The STOP click failed because the dashboard was too slow in the test browser (software WebGL, no GPU acceleration). Under that load the page stalled for about 5 s at a time, and false heartbeat timeouts showed the stream as not connected, which disables STOP.
+
+- **Lighter glass:** `backdrop-filter` only on the main frame, at 10px (was 18px). The surfaces inside it (title tab, body, cards, pills, timeline, buttons, dialog) use their semi-transparent fills, so blur is never stacked on blur. Endless animations pause while the tab is hidden, and the Overview twin preview's while it is off-screen.
+- **Lite graphics mode** (`dashboard/graphics.ts`, `data-graphics` on `<html>`): same colours and layout, but no blur, no endless animations, no number tweens, no blur on the background glow, and small shadows. On by default with `prefers-reduced-motion`; a "Graphics" toggle in the status panel (`localStorage` key `linetwin.graphics`). Playwright runs in it (`reducedMotion: "reduce"`).
+- **Fewer re-renders:** the live charts redraw at most every `liveRefreshMs` (500 ms) instead of every frame. The command panel reads only its own machine's state and event time to the minute (`useStoreSelector`), so other readings no longer re-render it. It and the alerts panel are memoised.
+- **Heartbeat** (`api/ws.ts`): any frame after a ping proves the link alive, and a late pong deadline (a blocked page) is checked once more before the link counts as lost.
+- **e2e:** `applyKey` waits for the connected status button and the open panel before reading the role. The dev test runs the simulator at 10x instead of 30x (`SIM_SPEED`; 5x would not fit the fault's minimum 720 s progression plus 600 s maintenance) with a 300 s timeout.
+
+**Known limitation:** this test is slow on machines without GPU acceleration (about 3.5 min here). The screenshot specs `shots-dev` and `shots-demo` were not rerun; the four old screenshots below are still stale.
+
 ## UI redesign v3 (done, 2026-12-08; branch `ui-redesign-v3`)
 
 ### What was built
@@ -17,7 +29,7 @@ Unchanged: `uv run poe minimal` (or `uv run poe dev …`) plus `uv run poe front
 ### Known limitations
 
 - Speed: on a laptop GPU the twin page runs far above the 45 fps target (see `docs/frontend.md`). With software WebGL (headless test browsers) it is about 7 fps with the hall and about 8 without it, so the hall is not what makes software rendering slow.
-- **Dashboard screenshots partly regenerated.** 21 of the 25 images in `experiments/results/frontend_screenshots/dashboard/` show the new design. `summary.json` was not updated, because the run did not pass. Four images still show the old design, because they come from screenshot specs that fail: `command_confirm_stop`, `command_result` (from `shots-dev.spec.ts`) and `prediction_drift`, `alerts_drift` (from `shots-demo.spec.ts`). The dev spec fails the same way on `77d48a0`, before this redesign: the STOP click on CNC-01 in FAULT never completes, although the button is visible, enabled and stable. The demo spec's failure (opening CNC-01 from the Machines page after the what-if step) was not checked on the older commit. TODO: fix both specs, then rerun `uv run poe screenshots`.
+- **Dashboard screenshots partly regenerated.** 21 of the 25 images in `experiments/results/frontend_screenshots/dashboard/` show the new design. `summary.json` was not updated, because the run did not pass. Four images still show the old design, because they come from screenshot specs that fail: `command_confirm_stop`, `command_result` (from `shots-dev.spec.ts`) and `prediction_drift`, `alerts_drift` (from `shots-demo.spec.ts`). The dev spec failed the same way on `77d48a0`, before this redesign; the cause (a slow page under software WebGL) is fixed in the section above, but the screenshot specs were not rerun. The demo spec's failure (opening CNC-01 from the Machines page after the what-if step) was not checked on the older commit. TODO: fix both specs, then rerun `uv run poe screenshots`.
 
 ## Phase 11: Live intelligence in the twin (done, 2026-11-20; starts Milestone C)
 

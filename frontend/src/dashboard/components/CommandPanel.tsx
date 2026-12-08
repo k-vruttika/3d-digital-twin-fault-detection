@@ -4,15 +4,18 @@
  * machine's kind. Each click gets a new idempotency key; the result follows
  * pending -> ACCEPTED -> EXECUTED / REJECTED (reason) / TIMEOUT. Recent commands come from the
  * audit trail.
+ *
+ * It reads only the slices it shows (the selected machine's state, event time to the minute), so a
+ * reading of any machine does not re-render it, and it is memoised against its parent page.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 
 import { ApiError } from "../../api/rest.ts";
 import type { CommandLimitsResponse, CommandRecord, CommandType } from "../../api/types.ts";
 import { useCanAct, useModel, useRest } from "../context.ts";
 import { formatTime } from "../format.ts";
 import { isFinal, newIdempotencyKey, reduceFlows, ruleHint, type CommandFlow } from "../state/commandFlow.ts";
-import { useStore } from "../state/store.ts";
+import { useStore, useStoreSelector } from "../state/store.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 
 const OTHER_COMMANDS: CommandType[] = ["START", "RESET", "SCHEDULE_MAINTENANCE"];
@@ -37,13 +40,14 @@ function FlowResult({ flow }: { flow: CommandFlow }) {
   );
 }
 
-export function CommandPanel() {
+export const CommandPanel = memo(function CommandPanel() {
   const model = useModel();
   const rest = useRest();
   const id = useStore(model.selection);
   const line = useStore(model.line);
-  const machines = useStore(model.machines);
-  const asOf = useStore(model.asOf);
+  const state = useStoreSelector(model.machines, (m) => (id === null ? null : (m[id]?.state ?? null)));
+  // the audit query is anchored on event time to the minute: refetch once a minute, not per reading
+  const anchor = useStoreSelector(model.asOf, (a) => (a === null ? null : Math.floor(Date.parse(a) / 60_000) * 60_000));
   const { canAct, operator, why } = useCanAct();
   const [limits, setLimits] = useState<CommandLimitsResponse | null>(null);
   const [flows, setFlows] = useState<CommandFlow[]>([]);
@@ -85,7 +89,6 @@ export function CommandPanel() {
   );
 
   // Recent commands of this machine from the audit trail (event time).
-  const anchor = asOf === null ? null : Math.floor(Date.parse(asOf) / 60_000) * 60_000;
   useEffect(() => {
     if (id === null || !operator) return;
     let cancelled = false;
@@ -103,7 +106,6 @@ export function CommandPanel() {
 
   const kind = line?.machines.find((m) => m.id === id)?.kind ?? null;
   const kindLimits = kind === null ? null : (limits?.limits[kind] ?? null);
-  const state = id === null ? null : (machines[id]?.state ?? null);
 
   const send = useCallback(
     (type: CommandType, params: Record<string, number> = {}) => {
@@ -303,4 +305,4 @@ export function CommandPanel() {
       )}
     </section>
   );
-}
+});

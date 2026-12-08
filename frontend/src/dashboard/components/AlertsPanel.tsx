@@ -2,7 +2,7 @@
  * Alerts in the three ISA-18.2 groups, filterable by machine and severity. Operators
  * acknowledge; clicking a row selects the machine. The new rev arrives through the stream.
  */
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 
 import { ApiError } from "../../api/rest.ts";
 import type { AlertSeverity } from "../../api/types.ts";
@@ -31,7 +31,8 @@ export function AlertKindBadge({ kind, machineId }: { kind: string; machineId?: 
   );
 }
 
-export function AlertsPanel() {
+// memoised: it reads only alerts and the line, so its parent page re-rendering does not redo it
+export const AlertsPanel = memo(function AlertsPanel() {
   const model = useModel();
   const rest = useRest();
   const alerts = useStore(model.alerts);
@@ -165,4 +166,4 @@ export function AlertsPanel() {
       ))}
     </div>
   );
-}
+});

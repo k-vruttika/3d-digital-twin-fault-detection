@@ -29,6 +29,9 @@ async function alertTs(page: Page, kind: string): Promise<string> {
 }
 
 test("inject a fault, stop, acknowledge, restart, replay the build-up", async ({ page }) => {
+  // slow on machines without GPU acceleration (software WebGL); the simulator runs at 10x here
+  // (tests/test_phase6_e2e_dev.py), so the fault and the maintenance take real minutes
+  test.setTimeout(300_000);
   await openDashboard(page, operatorKey());
   for (const id of ["CNV-01", MACHINE, "INSP-01", "CNV-02"]) await expectBadge(page, id, ["RUNNING"]);
 
