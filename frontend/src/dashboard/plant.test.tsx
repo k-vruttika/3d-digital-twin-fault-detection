@@ -7,7 +7,7 @@ import type { MachineState, Prediction, PredictResponse } from "../api/types.ts"
 import { LINE, LINE_PLANT } from "../test/fakes.ts";
 import { pathOf, renderDashboard, type Route } from "../test/dashboard.tsx";
 import { H, placePlant, PLANT_TAG_ROOM, W } from "./pages/overview/twinLayout.ts";
-import { lineDisplayName, lineOf, NO_MODEL_TEXT, plantLines, shownLine, trainedOnText } from "./state/lines.ts";
+import { lineDisplayName, lineOf, NO_MODEL_TEXT, plantLines, shownLine, simulationSpeed, trainedOnText } from "./state/lines.ts";
 
 afterEach(() => {
   cleanup();
@@ -200,5 +200,20 @@ describe("model labels in a plant", () => {
       expect(h.model.inference.get()).not.toBeNull();
     });
     expect(screen.getByTestId("prediction-gate-L3-CNC-01").textContent).toBe(NO_MODEL_TEXT);
+  });
+});
+
+describe("simulation speed", () => {
+  it("a faster demo says so on every page: 'Simulation 5×'; real time and unknown say nothing", () => {
+    expect(simulationSpeed({ ...LINE_PLANT, simulationSpeed: 1 })).toBeNull();
+    expect(simulationSpeed({ ...LINE_PLANT, simulationSpeed: null })).toBeNull();
+    expect(simulationSpeed(null)).toBeNull();
+    renderDashboard({ line: { ...LINE_PLANT, simulationSpeed: 5 }, states: RUNNING });
+    const chip = screen.getByTestId("sim-speed");
+    expect(chip.textContent).toBe("Simulation 5×");
+    expect(chip.getAttribute("title")).toContain("one second on screen is 5 seconds of machine time");
+    cleanup();
+    renderDashboard({ line: { ...LINE_PLANT, simulationSpeed: 1 }, states: RUNNING });
+    expect(screen.queryByTestId("sim-speed")).toBeNull();
   });
 });

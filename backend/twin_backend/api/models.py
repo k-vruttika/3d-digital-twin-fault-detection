@@ -176,6 +176,11 @@ class LineResponse(StateModel):
         default_factory=list,
         description="the production lines and their machines (one entry for a one-line run)",
     )
+    simulation_speed: float | None = Field(
+        default=None,
+        description="speed multiplier of the simulator behind the source (5 = five simulated "
+        "seconds per second), when the launcher started it; null = unknown or not simulated",
+    )
 
 
 # ---------------------------------------------------------------- Phase 6 (dashboard)

@@ -1,6 +1,6 @@
 # ADR 0033: A plant of several production lines (Line 1 plus Lines 2 and 3)
 
-- **Status:** Accepted (2026-12-08, with the changes noted in decisions 4, 5 and the consequences)
+- **Status:** Accepted (2026-12-08, with the changes noted in decisions 4, 5 and the consequences); implemented 2026-12-09, see "As built" for where it differs
 - **Date:** 2026-12-08
 - **Scope:** config, simulator, backend (adapters, ingest, engine, inference, API), frontend; no ML training or dataset change
 
@@ -58,3 +58,14 @@ What already fits:
 - Predictions on Lines 2 and 3 are a model applied outside the line it was trained on. Its calibration and conformal coverage were measured on Line 1 data only, and the UI says so on every such machine.
 - Topic names change for Lines 2 and 3 only. A one-line plant publishes exactly the old topics.
 - Not covered: different machine kinds per line, lines that share a machine or buffer, and per-line model training. Each would need its own decision.
+
+## As built (2026-12-09)
+
+Where the implementation differs from the decisions above, or adds to them:
+
+- **Decision 8, the line choice is not in the URL.** It lives in a small store (`lineFilter`, `model.selectLine()`) and is lost on a full reload. A `?line=` query was not needed for the demo and was left out.
+- **Decision 8, the 3D layout.** The lines are rows one behind the other, not side by side: each line is `layout.lineSpacing` (8 m) behind the previous one, with an outlined floor area per line and a walkway between the rows. A standing blush sign at the start of each row names the line; clicking it, or picking the line in the selector, flies the camera to a steeper view of that row (`frameLine`, `cameraFlyS` 0.9 s). The other lines fade to `lineTags.otherOpacity` (0.25) and only the picked line's machines carry labels. **Reset view** returns to the picked line's view (or to all lines). With "All lines", labels of STARVED/BLOCKED machines and buffers show on hover only, so twelve tags do not bury the models. The roof is cut away while the camera looks down from above.
+- **Decision 9, no per-frame batching of readings.** The store still takes one update per reading. Smoothness came from narrower subscriptions instead: the Overview twin preview computes its layout once per line and memoises each machine model, so a reading redraws only a machine whose state changed (Overview went from 8–26 fps to about 50 fps with twelve machines). Measured on one laptop GPU (Chromium, D3D11): Overview 51 fps (Lite 59), Live Twin about 57 fps (Lite 57–60), no long tasks on Live Twin. Batching remains an option if a larger plant needs it.
+- **Decision 9, Lite mode** needs no plant-specific rule: in a plant the decorative extra lines are not built at all.
+- **The demo has its own database.** `uv run poe demo` and `demo-plant` store events in `storage.yaml` `demo.database` (`linetwin_demo`) instead of `LINETWIN_PG_DB`, dropped and created again at every start, so each demo starts from an empty store. `--keep-data` keeps it. The launcher refuses to reset the main database; nothing else (dev data, `mlruns/`, `data/`) is touched. Before this, a demo restarted the simulated clock at 00:00 on top of the previous run's events, and old alerts and commands mixed with new ones.
+- **Demo speed, shown in the UI.** `--speed N` runs the simulator N times faster than real time (`uv run poe demo-plant --speed 5`). The launcher passes the speed to the backend, `GET /line` reports it as `simulationSpeed`, and the dashboard shows "Simulation 5×" in the title on every page, with a tooltip saying that timestamps, durations and predictions are in machine time. Predictions run on event time, so they are unchanged by the speed; at 5× all twelve machines kept getting predictions, and a bearing fault on L3-CNC-01 reached WARNING 126 s (real time) after it was injected, with the model's alarm about 15 s of machine time before the simulator's WARNING (one run).

@@ -95,4 +95,6 @@ async def get_line(ctx: Ctx, _: Viewer) -> LineResponse:
         else []
     )
     notes = dict.fromkeys(unserved, OPCUA_LINE1_ONLY)
-    return line_response(rt.line, rt.plant_cfg, notes)
+    response = line_response(rt.line, rt.plant_cfg, notes)
+    response.simulation_speed = rt.simulation_speed
+    return response

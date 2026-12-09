@@ -108,12 +108,19 @@ class SnapshotConfig(ConfigModel):
     check_every_s: float = Field(gt=0, description="wall-clock period of the snapshot check")
 
 
+class DemoStoreConfig(ConfigModel):
+    """The demo's own TimescaleDB database, reset at every demo start (``devstack --demo``)."""
+
+    database: str = Field(pattern=r"^[a-z_][a-z0-9_]*$", max_length=63)
+
+
 class StorageConfig(ConfigModel):
     backend: Literal["sqlite", "timescale"]
     sqlite: SqliteStoreConfig
     timescale: TimescaleStoreConfig | None = None
     writer: WriterConfig
     snapshots: SnapshotConfig
+    demo: DemoStoreConfig | None = None
 
     @model_validator(mode="after")
     def _backend_configured(self) -> StorageConfig:

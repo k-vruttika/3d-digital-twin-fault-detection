@@ -161,6 +161,8 @@ def run_serve(args: argparse.Namespace) -> int:
     settings = TwinSettings()
     if args.line:
         settings = settings.model_copy(update={"line_file": Path(args.line).name})
+    if getattr(args, "pg_db", None):
+        settings = settings.model_copy(update={"pg_db": args.pg_db})
     configure_logging(settings.log_level, stream=sys.stderr)
     logging.basicConfig(level=settings.log_level.upper(), stream=sys.stderr, format="%(message)s")
     for handler in logging.getLogger().handlers:
@@ -182,6 +184,7 @@ def run_serve(args: argparse.Namespace) -> int:
     except ConfigError as exc:
         print(f"configuration error:\n{exc}", file=sys.stderr)
         return 2
+    runtime.simulation_speed = getattr(args, "simulation_speed", None)
     extra_origins = [o for o in (getattr(args, "cors_origins", None) or []) if o]
     if extra_origins:
         merged = list(dict.fromkeys([*runtime.api_cfg.cors_origins, *extra_origins]))

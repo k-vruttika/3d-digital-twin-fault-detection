@@ -18,21 +18,29 @@ Examples::
     uv run poe dev --source opcua --speed 5         # override source, simulator speed
     uv run poe dev --no-sim                         # backend only (publisher runs elsewhere)
     uv run poe dev --line config/line_single.yaml --scenario config/scenarios/quick_single.yaml
+    uv run poe demo --speed 5                       # --demo: own database, reset at start
+
+With ``--demo`` the backend stores its events in the demo database (``storage.yaml``
+``demo.database``) instead of ``LINETWIN_PG_DB``, dropped and created again first so every
+demo starts from an empty store; ``--keep-data`` keeps it. Nothing else is ever reset.
+The simulator speed is passed to the backend, which reports it on ``GET /line``
+(``simulationSpeed``) so the dashboard can say "Simulation 5x".
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import socket
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from twin_common.config import TwinSettings, load_sources_config
+from twin_common.config import TwinSettings, load_sources_config, load_storage_config
 from twin_common.config.loader import ConfigError
 from twin_common.config.sources import SourcesConfig
 from twin_common.enums import AdapterKind
@@ -127,6 +135,36 @@ def stop_child(proc: subprocess.Popen[Any] | None, timeout: float = STOP_TIMEOUT
         proc.wait(timeout=timeout)
 
 
+def prepare_demo_database(
+    settings: TwinSettings,
+    name: str,
+    *,
+    keep: bool,
+    runner: Callable[[Coroutine[Any, Any, Any]], Any] = asyncio.run,
+) -> str:
+    """Make the demo database ready: drop and create it, or (``keep``) create it if missing.
+
+    Refuses the main database (``LINETWIN_PG_DB``): only the demo's own data is ever reset.
+    Returns what was done, for the console.
+    """
+    from twin_backend.storage.timescale import create_database, database_exists, drop_database
+
+    if name == settings.pg_db:
+        raise ValueError(
+            f"the demo database {name!r} is the main database (LINETWIN_PG_DB); "
+            "choose another storage.yaml demo.database"
+        )
+    admin = settings.pg_dsn
+    if keep:
+        if runner(database_exists(admin, name)):
+            return f"keeping the demo database {name}"
+        runner(create_database(admin, name))
+        return f"created the demo database {name}"
+    runner(drop_database(admin, name))
+    runner(create_database(admin, name))
+    return f"reset the demo database {name} (start with --keep-data to keep it)"
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="python -m twin_backend.devstack",
@@ -156,6 +194,14 @@ def _parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--model", help="inference model (config/inference.yaml models key)")
     p.add_argument("--model-version", help="registered model version or 'latest'")
+    p.add_argument(
+        "--demo",
+        action="store_true",
+        help="store events in the demo database (storage.yaml demo.database), reset at start",
+    )
+    p.add_argument(
+        "--keep-data", action="store_true", help="with --demo: keep the demo database's events"
+    )
     return p
 
 
@@ -165,8 +211,12 @@ def main(
     popen: Callable[..., subprocess.Popen[Any]] = subprocess.Popen,
     serve: Callable[[argparse.Namespace], int] | None = None,
     probe: Callable[[str, int], bool] = port_open,
+    prepare_db: Callable[..., str] = prepare_demo_database,
 ) -> int:
     args = _parser().parse_args(argv)
+    if args.speed <= 0:
+        print("--speed must be greater than 0", file=sys.stderr)
+        return 2
     settings = TwinSettings()
     if args.line:
         settings = settings.model_copy(update={"line_file": Path(args.line).name})
@@ -184,6 +234,22 @@ def main(
     if missing:
         print("not reachable:\n" + "\n".join(missing) + f"\n{START_HINT}", file=sys.stderr)
         return 2
+    pg_db: str | None = None
+    if args.demo:
+        try:
+            demo = load_storage_config(settings.storage_config_path).demo
+        except ConfigError as exc:
+            print(f"configuration error:\n{exc}", file=sys.stderr)
+            return 2
+        if demo is None:
+            print("--demo needs a 'demo:' section in config/storage.yaml", file=sys.stderr)
+            return 2
+        try:
+            print(prepare_db(settings, demo.database, keep=args.keep_data), file=sys.stderr)
+        except (ValueError, OSError) as exc:
+            print(f"cannot prepare the demo database: {exc}", file=sys.stderr)
+            return 2
+        pg_db = demo.database
     cmd = (
         None
         if args.no_sim
@@ -220,6 +286,9 @@ def main(
             inference=args.inference,
             model=args.model,
             model_version=args.model_version,
+            pg_db=pg_db,
+            # what the dashboard shows ("Simulation 5x"); unknown without our own publisher
+            simulation_speed=None if cmd is None else args.speed,
         )
         if serve is None:
             from twin_backend.__main__ import run_serve

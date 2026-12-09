@@ -551,6 +551,14 @@ async def create_database(admin_dsn: str, name: str) -> None:
         await admin.close()
 
 
+async def database_exists(admin_dsn: str, name: str) -> bool:
+    admin = await asyncpg.connect(admin_dsn)
+    try:
+        return bool(await admin.fetchval("SELECT 1 FROM pg_database WHERE datname = $1", name))
+    finally:
+        await admin.close()
+
+
 async def drop_database(admin_dsn: str, name: str) -> None:
     """Drop database ``name``, disconnecting any remaining sessions."""
     if not name.replace("_", "").isalnum():

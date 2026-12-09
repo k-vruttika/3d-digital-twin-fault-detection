@@ -66,6 +66,7 @@
       "unit": "mm/s"
     }
   },
+  "simulationSpeed": null,
   "topology": {
     "downstream": {
       "CNV-01": null

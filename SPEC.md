@@ -61,9 +61,10 @@ linetwin/
 ├─ .env.example              # service credentials/ports (copy to .env, gitignored); read by Compose and TwinSettings
 ├─ .github/workflows/ci.yml
 ├─ config/
-│  ├─ line.yaml              # line layout, machines, sensors, buffers, part mappings
+│  ├─ line.yaml              # line layout, machines, sensors, buffers, part mappings (Line 1, the default)
+│  ├─ plant.yaml             # ADR 0033: a plant of three lines (line.yaml, line2.yaml, line3.yaml), names, per-line sim settings; opt-in via --line plant.yaml
 │  ├─ sources.yaml           # active adapter + per-adapter settings
-│  ├─ storage.yaml           # event store backend (sqlite | timescale), writer, snapshots, policies
+│  ├─ storage.yaml           # event store backend (sqlite | timescale), writer, snapshots, policies, demo database (reset by `poe demo`)
 │  ├─ engine.yaml            # state transitions, data-quality thresholds, alert kinds
 │  ├─ api.yaml               # bind address, CORS, WebSocket buffers
 │  ├─ commands.yaml          # safety rules (STOP always allowed), limits, idempotency
@@ -124,7 +125,7 @@ Sensor values (speed, temp, vib, load, current) are nullable: null = missing. Pa
 
 **MachineState:** `RUNNING, IDLE, WARNING, FAULT, STARVED, BLOCKED, MAINTENANCE, OFFLINE, STALE`
 
-**Prediction:** `machineId, ts, horizonS, probs {NORMAL, WARNING, FAULT}, calibrated (bool), conformalSet [classes], ttfS, ttfInterval [lo, hi], anomalyScore, attributions [{sensor, part, weight}], reliability (OK | DEGRADED), modelVersion`; optional since Phase 11 (ADR 0030): `alarm` (the evaluated supervised alarm, primary horizon), `anomalyFlag`, `anomalyThreshold`, `attributionsTs` (window the attributions explain)
+**Prediction:** `machineId, ts, horizonS, probs {NORMAL, WARNING, FAULT}, calibrated (bool), conformalSet [classes], ttfS, ttfInterval [lo, hi], anomalyScore, attributions [{sensor, part, weight}], reliability (OK | DEGRADED), modelVersion`; optional since Phase 11 (ADR 0030): `alarm` (the evaluated supervised alarm, primary horizon), `anomalyFlag`, `anomalyThreshold`, `attributionsTs` (window the attributions explain); since ADR 0033: `trainedOnLine` (set in a plant of several lines: the line the model was trained on)
 
 **Command:** `commandId, idempotencyKey, machineId, type (START | STOP | SET_SPEED | SET_LOAD | SCHEDULE_MAINTENANCE | RESET), params, issuedBy, ts`
 **CommandAck:** `commandId, status (ACCEPTED | REJECTED | EXECUTED | TIMEOUT), reason, ts`
@@ -133,7 +134,7 @@ Sensor values (speed, temp, vib, load, current) are nullable: null = missing. Pa
 
 **ScenarioRequest / ScenarioAck** (simulation only, ADR 0015): `requestId, action (INJECT_FAULT | LOAD_SCENARIO), machineId, faultType, progressionS, scenario, seed, requestedBy, source, ts` / `requestId, status, reason, ts`
 
-**MQTT topics:** `plant/line1/{machineId}/telemetry`, `.../state`, `.../cmd`, `.../cmd/ack`; line level (simulation only): `plant/line1/scenario`, `plant/line1/scenario/ack`
+**MQTT topics** (ADR 0033): `plant/{lineId}/{machineId}/telemetry`, `.../state`, `.../cmd`, `.../cmd/ack`; line level (simulation only): `plant/{lineId}/scenario`, `plant/{lineId}/scenario/ack`. Line 1 is `plant/line1`, so a one-line run publishes exactly the old topics; the three-line plant adds `plant/line2` and `plant/line3`. OPC UA serves Line 1 only.
 
 ML target mapping: RUNNING/IDLE/STARVED/BLOCKED/MAINTENANCE → NORMAL (machine health target); WARNING → WARNING; FAULT → FAULT. Document any change in an ADR.
 

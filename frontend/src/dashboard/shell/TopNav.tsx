@@ -9,7 +9,7 @@ import { NavLink, useLocation } from "react-router-dom";
 
 import type { LineResponse } from "../../api/types.ts";
 import { useModel } from "../context.ts";
-import { lineDisplayName, plantLines } from "../state/lines.ts";
+import { lineDisplayName, plantLines, simulationSpeed } from "../state/lines.ts";
 import { useStore } from "../state/store.ts";
 import { EASE_OUT, SLIDE } from "../ui/motion.ts";
 import { MORE, NAV, navKeyOf } from "./nav.ts";
@@ -22,6 +22,11 @@ function lineLabel(line: LineResponse | null, filter: string | null): string | n
   const groups = plantLines(line);
   if (groups.length > 0) return filter === null ? `${String(groups.length)} LINES` : lineDisplayName(line, filter).toUpperCase();
   return lineDisplayName(line, line.lineId).toUpperCase();
+}
+
+/** 5 -> "5", 2.5 -> "2.5". */
+function speedText(speed: number): string {
+  return String(Number(speed.toFixed(2)));
 }
 
 function MoreMenu({ active }: { active: boolean }) {
@@ -95,6 +100,7 @@ export function TopNav() {
   const line = useStore(model.line);
   const filter = useStore(model.lineFilter);
   const label = lineLabel(line, filter);
+  const speed = simulationSpeed(line);
   const location = useLocation();
   const key = navKeyOf(location.pathname);
   return (
@@ -105,6 +111,15 @@ export function TopNav() {
           <h1>LineTwin</h1>
           <small className="mono">
             3D digital twin{label === null ? "" : ` · ${label}`}
+            {speed !== null && (
+              <span
+                className="sim-speed"
+                title={`Simulated time runs at ${speedText(speed)}× real time: one second on screen is ${speedText(speed)} seconds of machine time. Timestamps, durations and predictions are in machine time.`}
+                data-testid="sim-speed"
+              >
+                Simulation {speedText(speed)}×
+              </span>
+            )}
           </small>
         </div>
       </div>

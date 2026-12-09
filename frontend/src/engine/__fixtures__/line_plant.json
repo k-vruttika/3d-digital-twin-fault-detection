@@ -432,6 +432,7 @@
       "unit": "mm/s"
     }
   },
+  "simulationSpeed": null,
   "topology": {
     "downstream": {
       "CNC-01": "INSP-01",

@@ -68,3 +68,9 @@ export function shownLine(line: LineResponse, lineId: string | null): LineRespon
   byLine.set(lineId, sub);
   return sub;
 }
+
+/** The simulator's speed when it is not real time (a faster demo says so, ADR 0033); else null. */
+export function simulationSpeed(line: LineResponse | null): number | null {
+  const s = line?.simulationSpeed ?? null;
+  return s === null || s === 1 ? null : s;
+}

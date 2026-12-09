@@ -1,5 +1,77 @@
 # LineTwin progress
 
+## Three production lines (done, 2026-12-09; branch `three-lines`, [ADR 0033](adr/0033-multi-line-plant.md))
+
+A plant of three real lines with live data. Line 1 is unchanged and stays the default; Lines 2 and 3 use the same machine kinds. Everything is opt-in through `--line plant.yaml`, so one-line runs, ML builds, experiments and the CI matrix are unaffected.
+
+### What was built
+
+- **Config and simulator (Part 1):**
+  - `config/plant.yaml` lists `line.yaml`, `line2.yaml` and `line3.yaml` (`PlantConfig`). Machine and buffer IDs are unique across the plant (`L2-CNC-01`, …).
+  - One `LineSimulator` per line runs on the same tick. Each line has its own seed, buffer capacities and load band, all inside the trained range. Line 1 inside the plant gives exactly the readings it gives alone (tested).
+  - `python -m twin_sim plant-replay` writes a JSONL replay of all twelve machines for minimal mode.
+- **Backend (Part 2):**
+  - The core sees one merged line. Topology keeps each line its own chain, so a STOP on Line 2 blocks and starves only Line 2 (tested in `test_engine_propagation.py`).
+  - MQTT topics are per line: `plant/{lineId}/…`, and Line 1 keeps `plant/line1`. OPC UA serves Line 1 only, and `/line` says so for Lines 2 and 3.
+  - `GET /line` groups machines by line.
+  - Model coverage per machine: a machine of a trained kind with the same sensors gets predictions marked `trainedOnLine`; any other machine gets "no model for this line".
+  - New poe tasks: `dev-plant`, `minimal-plant`, `demo-plant`.
+- **Dashboard (Part 3):**
+  - Line selector sub-pills (Line 1 / Line 2 / Line 3 / All lines) filter every page that lists machines. There is a compact machine strip for All lines.
+  - **3D hall:** the rows sit one behind the other with outlined floor areas, walkways and a blush sign per line. The camera flies to a picked line (picked by sign or selector) and shows it from a steeper angle. Other lines fade, and only the picked line has labels. **Reset view** returns to that view. With All lines the labels are quieter, and the roof is cut away from above.
+  - **Overview:** one isometric row per line with a running count. Machine tags stay with their own row. The preview is memoised, which took Overview from 8–26 fps to about 50 fps with twelve machines.
+  - "Model trained on Line 1 data" / "No model for this line" labels, and a line chip in the details.
+- **Demo (Part 4):**
+  - `demo` and `demo-plant` reset their own database (`storage.yaml` `demo.database` = `linetwin_demo`) at every start. `--keep-data` keeps it. The main database (`LINETWIN_PG_DB`), `mlruns/` and `data/` are never touched, and the launcher refuses to reset the main database.
+  - `--speed N` runs the simulator N times faster. `GET /line` reports `simulationSpeed`, and the dashboard shows "Simulation N×" in the title on every page.
+- **Docs:** ADR 0033 "As built"; `frontend.md` (three-line section); `demo_script.md` (three-line viva section, reset and speed); SPEC.md (topic contract `plant/{lineId}/…`, `trainedOnLine`, plant and demo database in the layout).
+
+### How to run
+
+```text
+uv run poe demo-plant                # services + plant simulator + backend with inference + dashboard (resets linetwin_demo)
+uv run poe demo-plant --speed 5      # 5x simulated time, shown as "Simulation 5x"
+uv run poe demo-plant --keep-data    # keep the previous demo run's events
+uv run poe minimal-plant             # no Docker: plant replay file on SQLite, then `uv run poe frontend`
+uv run poe dev-plant                 # like dev, with the plant (run `up` first)
+```
+
+### Tests
+
+- **Frontend:** 309 Vitest tests pass, including the new `engine/plant.test.ts` (8), a plant hall test in `engine/factory.test.ts`, and `dashboard/plant.test.tsx` (11).
+- **Backend:**
+  - `test_plant_backend.py` (12) and `tests/test_plant_integration.py` (2): mock plant STOP and fault per line, minimal-mode plant replay.
+  - Plant tests in `test_inference_service.py` and `test_engine_propagation.py` (separate chains, a Line 2 STOP stays on Line 2).
+  - `test_demo_launch.py` (5): demo database reset, keep and refusal, speed passed through and reported on `/line`, plus a real reset against TimescaleDB.
+- **Full suite** (`uv run poe test`, Windows, Docker services up, 2026-12-09): 1022 passed, 5 skipped (the opt-in real-time demo scenarios) in 18.5 min; then the 309 frontend tests pass.
+- **End to end on the live `demo-plant`**, scripted with Playwright (not a committed test):
+  - 12 machines live, predictions with the trained-on label;
+  - STOP on L2-CNC-01 → EXECUTED, Line 2 BLOCKED/STARVED, Lines 1 and 3 RUNNING;
+  - `line_stoppage` acknowledged;
+  - a Line 3 bearing fault reached WARNING;
+  - replay filtered per line;
+  - no page errors.
+
+  At `--speed 5`: all 12 machines kept getting predictions, and the Line 3 fault reached WARNING 126 s after injection, with the model's alarm about 15 s of machine time earlier.
+- **Smoothness** (one laptop GPU, Chromium D3D11): Overview 51 fps (Lite 59), Live Twin about 57 fps (Lite 57–60).
+- **AI false alarms:** a fault-free 600 s plant replay raised no WARNING/FAULT alarms, no anomaly flags and no alerts with GRU or XGB (max P(W+F) 0.7 % / 1.6 %), so the load bands of Lines 2 and 3 were left as they are.
+
+### Known limitations
+
+- Predictions on Lines 2 and 3 are the Line 1 models applied outside their training line. Calibration, conformal coverage and the unusual-behaviour false-alarm rate were measured on Line 1 only; the UI labels every such prediction.
+- OPC UA serves Line 1 only (approved scope cut).
+- The line choice is not kept in the URL, so a reload shows All lines again.
+- Readings are not batched per animation frame; the measured frame rates did not need it (ADR 0033 "As built").
+- The `demo-plant` end-to-end check is a scratch Playwright script, not a committed test; the committed plant integration tests cover STOP and faults per line through the API.
+- At higher `--speed` the model's lead over the simulator's WARNING is short in machine time (about 15 s in the one 5× run measured).
+- The screenshot specs (`shots-dev`, `shots-demo`) were not rerun for the plant.
+
+### Deviations from the plan / SPEC.md
+
+- ADR 0033 decisions 8 and 9 differ as built: no `?line=` URL query, rows one behind another instead of side by side, and memoised components instead of per-frame batching (all recorded in the ADR).
+- New: the demo database and `--speed` with the "Simulation N×" pill (recorded in ADR 0033 "As built").
+- The SPEC.md MQTT topic contract changed from `plant/line1/…` to `plant/{lineId}/…`; a one-line run still publishes the old topics.
+
 ## Fix: dev-mode STOP e2e test (done, 2026-12-08; branch `fix-stop-e2e`)
 
 `tests/test_phase6_e2e_dev.py` passes again (215 s, Windows, Docker services up). The STOP click failed because the dashboard was too slow in the test browser (software WebGL, no GPU acceleration). Under that load the page stalled for about 5 s at a time, and false heartbeat timeouts showed the stream as not connected, which disables STOP.

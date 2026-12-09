@@ -1767,3 +1767,13 @@ html[data-graphics="lite"] a.alert-row:hover {
   gap: 10px 22px;
   align-items: center;
 }
+
+/* "Simulation 5×" in the brand line: a faster-than-real-time demo says so (ADR 0033) */
+.brand .sim-speed {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}

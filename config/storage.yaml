@@ -27,6 +27,12 @@ timescale:
     enabled: false
     drop_after_s: 7776000           # drop raw chunks older than 90 days
 
+# The demo (`uv run poe demo` / `demo-plant`) keeps its events in a database of its own on the
+# same TimescaleDB server, dropped and created again at every demo start (`--keep-data` keeps it).
+# Only this database is ever reset: never LINETWIN_PG_DB, mlruns/ or anything else.
+demo:
+  database: linetwin_demo
+
 writer:
   batch_size: 500                   # rows per insert
   flush_interval_s: 0.5             # a row waits at most this long for its batch

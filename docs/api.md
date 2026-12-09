@@ -855,6 +855,7 @@ Counters of the active source since the backend started (IngestMetrics).
 | `buffers` | array of [LineBufferModel](#linebuffermodel) | yes |  |
 | `topology` | [TopologyModel](#topologymodel) | yes |  |
 | `lines` | array of [LineGroupModel](#linegroupmodel) | no | the production lines and their machines (one entry for a one-line run) |
+| `simulationSpeed` | number \| null | no | speed multiplier of the simulator behind the source (5 = five simulated seconds per second), when the launcher started it; null = unknown or not simulated |
 
 ##### LineStatus
 

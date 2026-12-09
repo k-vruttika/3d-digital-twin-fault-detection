@@ -1503,6 +1503,18 @@
             "title": "Sensors",
             "type": "object"
           },
+          "simulationSpeed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "speed multiplier of the simulator behind the source (5 = five simulated seconds per second), when the launcher started it; null = unknown or not simulated",
+            "title": "Simulationspeed"
+          },
           "topology": {
             "$ref": "#/components/schemas/TopologyModel"
           }

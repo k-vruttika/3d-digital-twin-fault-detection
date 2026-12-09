@@ -73,6 +73,8 @@ class Runtime:
     whatif: WhatIfService | None = None
     # the production lines (ADR 0033); a one-line run is a plant of one line
     plant: PlantConfig | None = None
+    # the simulator's speed multiplier when the launcher started it (devstack); None = unknown
+    simulation_speed: float | None = None
 
     @property
     def plant_cfg(self) -> PlantConfig:

@@ -1031,6 +1031,11 @@ export interface components {
             sensors: {
                 [key: string]: components["schemas"]["SensorSpecModel"];
             };
+            /**
+             * Simulationspeed
+             * @description speed multiplier of the simulator behind the source (5 = five simulated seconds per second), when the launcher started it; null = unknown or not simulated
+             */
+            simulationSpeed?: number | null;
             topology: components["schemas"]["TopologyModel"];
         };
         /**

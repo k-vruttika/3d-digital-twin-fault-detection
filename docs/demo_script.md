@@ -14,7 +14,9 @@ uv run poe deploy-models       # the three bundles: GRU, XGBoost, autoencoder (a
 uv run poe demo                # = up, then backend + simulator with live inference, and the dashboard (Ctrl+C stops)
 ```
 
-`uv run poe demo` is the same as running `uv run poe dev --source mock --inference` in one terminal and `uv run poe frontend` in another. The dashboard is on http://127.0.0.1:5173.
+`uv run poe demo` is the same as running `uv run poe dev --source mock --inference --demo` in one terminal and `uv run poe frontend` in another. The dashboard is on http://127.0.0.1:5173.
+
+Every `demo` / `demo-plant` start **resets the demo database** (`linetwin_demo`, set in `config/storage.yaml`), so old alerts and commands from earlier runs do not show up. It never touches the dev database, `mlruns/` or `data/`. `--keep-data` keeps the previous run's events. `--speed N` runs the simulator N times faster than real time, and the dashboard then shows "Simulation N×" in the title, for example `uv run poe demo-plant --speed 5`.
 
 Enter an operator key in the header (`LINETWIN_API_KEYS_OPERATOR` in `.env`, see `README.md`) to send commands and inject faults. The simulator runs in real time: a demo needs patience, which is the point.
 
@@ -47,6 +49,33 @@ The predicted warning comes several minutes after a fault is injected: 444 s in 
    - A what-if is the simulator's future, not a forecast.
 
 **Afterwards:** Ctrl+C in the demo terminal, then `uv run poe down`.
+
+## Viva demo: three lines (about 5 minutes)
+
+The three-line plant ([ADR 0033](adr/0033-multi-line-plant.md)): Line 1 as above, plus Lines 2 and 3 with the same machine kinds, their own seeds, buffers and load bands. It runs at 5× so that a fault builds up while you talk. The title says "Simulation 5×", so the speed is never hidden: one second on screen is five seconds of machine time, and all times on screen are machine time.
+
+**Before (about 5 minutes ahead)**
+
+1. Start Docker Desktop, then run `uv run poe demo-plant --speed 5`. The console says `reset the demo database linetwin_demo`. Open http://127.0.0.1:5173 and enter the operator key in the status panel (round cube button).
+2. Wait until **AI Predictions** shows a prediction for all twelve machines. This takes about 40 s at 5×.
+
+**During the viva**
+
+1. **(0:00–0:40) What it is.** Simulated data only; Phase 10 showed no early warning on real machines. On **Overview** with **All lines**, show the three rows with their line tags ("Line 2 · 4/4 running") and the "3 LINES" title.
+2. **(0:40–1:30) The hall.** On **Live Twin**, All lines frames the three outlined rows with their signs. Click **Line 2** (or its sign): the camera flies to Line 2, the other lines fade, and only Line 2's machines have labels. Orbit or zoom a little, then press **Reset view**.
+3. **(1:30–2:30) Start a fault on Line 3.** **Simulation Lab → Fault injection:** machine `L3-CNC-01`, fault `bearing_wear`, **Inject**. The result says EXECUTED. In one 5× run the machine reached WARNING about 2 minutes later, so keep talking while it builds up.
+4. **(2:30–3:30) STOP on Line 2, honest propagation.** **Machines → L2-CNC-01** (Line 2 chip in the header) → **STOP**, confirm. The command shows EXECUTED. Once the buffer in front of it fills (about 60 s measured at 1×, so roughly 12 s at 5×, not measured), `L2-CNV-01` is **BLOCKED by L2-CNC-01** and `L2-INSP-01` / `L2-CNV-02` are STARVED. Lines 1 and 3 keep running, because no line feeds another. **AI Predictions → Alerts:** acknowledge the `line_stoppage` alert.
+5. **(3:30–4:20) The AI, with its labels.** On **AI Predictions**, every prediction says **"Model trained on Line 1 data"**: Lines 2 and 3 use the Line 1 models because their machines match, and their calibration was measured on Line 1 only. By now `L3-CNC-01` shows the predicted WARNING alarm and then the simulator's WARNING. Pick **Line 3** on Live Twin to show it in 3D.
+6. **(4:20–5:00) Replay and limits.** **Replay** with Line 2 picked: scrub back to before the STOP. Then return to live. Limits:
+   - The models were never trained on Lines 2 and 3.
+   - At 5× the lead of the alarm over the simulator's WARNING was short in machine time: about 15 s in the one run measured.
+   - Unusual behaviour (autoencoder) can raise false alarms: it flagged `L3-CNV-01`, a conveyor with no injected fault, once during these test runs. Its false-alarm rate was measured on Line 1 only (about 0.57 per hour).
+
+**Afterwards:** Ctrl+C, then `uv run poe down`. The next `demo-plant` starts from an empty demo database again (`--keep-data` to keep it).
+
+Measured on 2026-12-09 on one laptop (one run each, not guarantees):
+- At 1×, a STOP on L2-CNC-01 blocked L2-CNV-01 after about 60 s, and Lines 1 and 3 stayed RUNNING.
+- At 5×, `bearing_wear` on L3-CNC-01 reached WARNING 126 s after it was injected, with the model's alarm about 15 s of machine time earlier. All twelve machines kept getting predictions, and there were no page errors.
 
 # Full scenarios (reference)
 
