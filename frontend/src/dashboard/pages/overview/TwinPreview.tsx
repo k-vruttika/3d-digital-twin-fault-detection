@@ -8,7 +8,7 @@
  * and how many machines run (click: show that line); only the focus machine and machines that need
  * attention get a tag there, so twelve tags do not bury the models.
  */
-import type { KeyboardEvent } from "react";
+import { useMemo, type KeyboardEvent } from "react";
 
 import type { LineResponse, MachineState } from "../../../api/types.ts";
 import { useModel } from "../../context.ts";
@@ -41,7 +41,9 @@ export function TwinPreview({ line, focus, plant = false, onSelect }: { line: Li
   const asOf = useStore(model.asOf);
   // belts, scan beams and the flow line stop animating while the preview is scrolled out of view
   const stage = usePauseOffscreen<HTMLDivElement>();
-  const layout = plant ? placePlant(line) : { placed: placeMachines(line), rows: [] as PlantRow[] };
+  // the footprints depend only on the line: computed once per line, so the memoised machine models
+  // (isoModels.tsx) keep their props and skip re-rendering when a reading changes nothing they show
+  const layout = useMemo(() => (plant ? placePlant(line) : { placed: placeMachines(line), rows: [] as PlantRow[] }), [line, plant]);
   const placed = layout.placed;
   const primary = model.primaryHorizonS();
   const staleMs = model.predictionStaleMs();
@@ -61,11 +63,15 @@ export function TwinPreview({ line, focus, plant = false, onSelect }: { line: Li
   // tags above their boxes; one that would overlap its left neighbour moves up a row
   const tags: TagInfo[] = [];
   for (const r of raw) {
-    // a plant: tags only where they matter (focus, not running normally, trouble predicted)
-    if (plant && r.m.id !== focus && !r.ahead && NORMAL_STATES.includes(r.state)) continue;
+    // a plant: tags only where they matter (the focus, a warning or fault, trouble predicted); a
+    // stopped or offline line is summed up by its row tag ("Line 2 · 0/4 running")
+    if (plant && r.m.id !== focus && !r.ahead && r.tone !== "warn" && r.tone !== "fault") continue;
     const w = 26 + r.text.length * CHAR_PX;
     const x = Math.min(W - 8 - w, Math.max(8, r.m.cx - w / 2));
-    let y = r.m.by - r.top - r.m.hd - 34 - (r.m.id === focus ? 30 : 0);
+    const clash = (yy: number): TagInfo | undefined => tags.find((t) => x < t.x + t.w + 8 && x + w + 8 > t.x && Math.abs(yy - t.y) < TAG_H + 6);
+    let y = r.m.by - r.top - r.m.hd - 34 - (r.m.id === focus && !plant ? 30 : 0);
+    // a plant: moving up would put the tag in the row above, so first try just under the machine
+    if (plant && clash(y) !== undefined && clash(r.m.by + r.m.hd + 6) === undefined) y = r.m.by + r.m.hd + 6;
     for (const t of tags) if (x < t.x + t.w + 8 && x + w + 8 > t.x && Math.abs(y - t.y) < TAG_H + 6) y = t.y - TAG_H - 10;
     tags.push({ id: r.m.id, text: r.text, tone: r.tone, focus: r.m.id === focus, x, y: Math.max(8, y), w });
   }

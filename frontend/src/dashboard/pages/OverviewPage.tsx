@@ -76,8 +76,16 @@ export function OverviewPage() {
   return (
     <Page testId="page-overview">
       <TopRow focus={focus} line={line} />
-      <LineSelector />
-      <SubPills id="overview" label="Focus machine" items={pills} />
+      {plant ? (
+        // a plant: the line pills and (once a line is picked) its machine pills share one row; with
+        // all lines the focus follows the machine that needs attention, or a click in the preview
+        <div className="subpill-row">
+          <LineSelector />
+          {line.lines?.length === 1 && <SubPills id="overview" label="Focus machine" items={pills} />}
+        </div>
+      ) : (
+        <SubPills id="overview" label="Focus machine" items={pills} />
+      )}
       <div className="grid grid-overview">
         <GlassCard
           title="Live twin"

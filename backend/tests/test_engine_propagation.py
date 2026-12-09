@@ -184,3 +184,32 @@ def test_shipped_transition_table_accepts_simulated_runs(sim_runs: Any) -> None:
         for r in (x for x in rows if x["run_id"] == run_id):
             sms.observe(r["machine_id"], MachineState(r["state"]))
         assert sms.invalid_count() == 0
+
+
+# ------------------------------------------------------------ a plant of three lines (ADR 0033)
+def test_plant_lines_are_separate_chains() -> None:
+    from twin_common.config import load_plant_config
+
+    topo = Topology.from_line(load_plant_config(CONFIG / "plant.yaml").merged)
+    # each line starts at the source and ends at the sink: no line feeds another
+    ends = (("CNV-01", "CNV-02"), ("L2-CNV-01", "L2-CNV-02"), ("L3-CNV-01", "L3-CNV-02"))
+    for first, last in ends:
+        assert topo.upstream[first] is None
+        assert topo.downstream[last] is None
+    assert topo.upstream["L2-CNC-01"] == "L2-CNV-01"
+    assert topo.upstream["L3-CNV-01"] is None
+
+
+def test_line2_stop_stays_on_line2() -> None:
+    from twin_common.config import load_plant_config
+
+    topo = Topology.from_line(load_plant_config(CONFIG / "plant.yaml").merged)
+    line2 = _states(L2_CNV_01=MachineState.MAINTENANCE, L2_CNC_01=S, L2_INSP_01=S, L2_CNV_02=S)
+    others = {m: R for m in topo.machine_ids if not m.startswith("L2-")}
+    view = line_view({**others, **line2}, topo)
+    causes = {m: rc.cause for m, rc in view.root_causes.items()}
+    # the STARVED machines of Line 2 point at Line 2's infeed conveyor ...
+    assert causes["L2-CNC-01"] == causes["L2-INSP-01"] == causes["L2-CNV-02"] == "L2-CNV-01"
+    # ... and nothing on Line 1 or Line 3 gets a cause from Line 2
+    assert all(causes.get(m) in (None, m) for m in others)
+    assert all(not str(causes.get(m) or "").startswith("L2-") for m in others)

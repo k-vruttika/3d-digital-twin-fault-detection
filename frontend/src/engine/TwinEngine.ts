@@ -77,6 +77,8 @@ export interface EngineTheme {
 }
 
 /** Pixels of the canvas covered by host UI (a HUD), per edge. */
+const WAITING_STATES: readonly (MachineState | null)[] = ["STARVED", "BLOCKED"];
+
 export interface ViewInsets {
   top: number;
   right: number;
@@ -753,6 +755,9 @@ export class TwinEngine {
     const h = Math.max(1, this.container.clientHeight);
     const hovered = this.hovered;
     const normal = this.cfg.labels.normalStates;
+    // every line of a plant in view, key labels: a machine only waiting on a neighbour (STARVED /
+    // BLOCKED) keeps quiet, the machine causing it keeps its label; hover or select shows the rest
+    const crowded = this.labelModeValue === "auto" && this.focusLineId === null && (this.layout?.lines.length ?? 0) > 1;
     for (const [id, m] of this.machines) {
       const flags = {
         mode: this.labelModeValue,
@@ -760,12 +765,13 @@ export class TwinEngine {
         selected: this.selectedId === id,
       };
       const state = this.data.get(id)?.state ?? null;
-      const show = machineLabelVisible(state, this.connected, normal, flags);
+      const show =
+        machineLabelVisible(state, this.connected, normal, flags) && (this.inFocus(id) || flags.hovered) && !(crowded && WAITING_STATES.includes(state) && !flags.hovered && !flags.selected);
       m.updateLabel(camPos, fov, h, show, flags.hovered || flags.selected);
     }
     for (const [id, b] of this.buffers) {
       const flags = { mode: this.labelModeValue, hovered: hovered?.kind === "buffer" && hovered.id === id, selected: false };
-      const show = bufferLabelVisible(b.status, this.cfg.labels.bufferStatuses, flags);
+      const show = bufferLabelVisible(b.status, this.cfg.labels.bufferStatuses, flags) && (this.inFocus(b.placement.from) || flags.hovered) && (!crowded || flags.hovered);
       b.updateLabel(camPos, fov, h, show, flags.hovered);
     }
   }
@@ -789,7 +795,9 @@ export class TwinEngine {
     const d = this.data.get(id);
     const model = this.machines.get(id);
     if (d === undefined || model === undefined) return;
-    model.applyVisual(machineVisual(this.visualInput(d), this.cfg));
+    const spec = machineVisual(this.visualInput(d), this.cfg);
+    // a plant with one line picked: the other lines stay visible, faded (their labels are hidden)
+    model.applyVisual(this.inFocus(id) ? spec : { ...spec, opacity: spec.opacity * this.cfg.lineTags.otherOpacity });
     const rate = animationRate(d.reading?.speed, d.cfg.kind, this.cfg);
     if (rate !== null) model.targetRate = rate;
   }
@@ -826,11 +834,11 @@ export class TwinEngine {
   private addLineTags(ctx: BuildContext, layout: LineLayout): void {
     if (layout.lines.length < 2 || this.labelFactory === null) return;
     const c = this.cfg.colors;
-    const { width, boardY, fontPx } = this.cfg.lineTags;
+    const { width, boardY, fontPx, background, text } = this.cfg.lineTags;
     const reach = this.signReach(layout);
     const postMat = ctx.tracker.track(new MeshStandardMaterial({ color: c.label.background, roughness: 0.6 }));
     for (const area of layout.lines) {
-      const made = this.labelFactory(area.name, { text: c.label.text, background: c.label.background, accent: c.selection, fontPx });
+      const made = this.labelFactory(area.name, { text, background, accent: text, fontPx });
       if (made === null) continue;
       const h = width / made.aspect;
       const x = area.bounds.minX - reach + width / 2;
@@ -900,6 +908,7 @@ export class TwinEngine {
     if (layout === null) return;
     const id = lineId !== null && layout.lines.some((l) => l.lineId === lineId) ? lineId : null;
     if (id === this.focusLineId && this.flight !== null) return; // already flying there
+    if (id !== this.focusLineId) for (const m of this.machines.keys()) this.dirty.add(m); // fade the others
     this.focusLineId = id;
     const goal = this.focusFraming(layout);
     if (!animate || this.cfg.cameraFlyS <= 0 || this.requestFrame === null) {
@@ -913,6 +922,12 @@ export class TwinEngine {
   /** The production line the camera frames (null: the whole plant). */
   get framedLine(): string | null {
     return this.focusLineId;
+  }
+
+  /** Is the machine on the picked line (or is no line picked)? Others are faded and unlabelled. */
+  inFocus(machineId: string): boolean {
+    if (this.focusLineId === null || this.layout === null) return true;
+    return this.layout.lines.find((l) => l.lineId === this.focusLineId)?.machineIds.includes(machineId) ?? true;
   }
 
   /** What the camera frames: the picked line or the whole plant, the row signs included. */

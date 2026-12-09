@@ -1067,3 +1067,34 @@ details.about li + li {
   background: var(--chip);
   color: var(--chip-ink);
 }
+
+/* all lines of a plant in the strip: compact cells, id over state, so twelve machines fit across */
+.line-strip.compact li {
+  min-width: 96px;
+}
+
+.line-strip.compact .strip-cell {
+  padding: 8px 9px;
+}
+
+.line-strip.compact .row:first-child {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.line-strip.compact .strip-name,
+.line-strip.compact .cause,
+.line-strip.compact .strip-flow .micro {
+  display: none;
+}
+
+.line-strip.compact .strip-flow {
+  min-width: 20px;
+  padding: 0 2px;
+}
+
+.line-strip.compact li.line-end {
+  margin-right: 6px;
+  padding-right: 6px;
+}

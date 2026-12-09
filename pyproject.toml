@@ -113,12 +113,12 @@ help = "Like dev, with the three-line plant (config/plant.yaml); run `up` first;
 cmd = "python -m twin_backend.devstack --line plant.yaml"
 
 [tool.poe.tasks.demo-plant]
-help = "Like demo, with the three-line plant: services, mock simulator + backend with live inference on all three lines, dashboard on http://127.0.0.1:5173 (Ctrl+C stops it)"
+help = "Like demo, with the three-line plant: services, mock simulator + backend with live inference on all three lines (4 simulated hours), dashboard on http://127.0.0.1:5173 (Ctrl+C stops it)"
 sequence = [{ ref = "up" }, { ref = "_demo-plant-run" }]
 
 [tool.poe.tasks._demo-plant-run]
 parallel = [
-    { cmd = "python -m twin_backend.devstack --source mock --inference --line plant.yaml" },
+    { cmd = "python -m twin_backend.devstack --source mock --inference --line plant.yaml --duration 14400" },
     { cmd = "npm --prefix frontend run dev" },
 ]
 

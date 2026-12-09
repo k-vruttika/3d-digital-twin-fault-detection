@@ -1760,3 +1760,10 @@ html[data-graphics="lite"] a.alert-row:hover {
   margin-top: 2px;
   color: var(--muted);
 }
+
+.subpill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  align-items: center;
+}

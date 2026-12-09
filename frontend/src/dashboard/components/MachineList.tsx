@@ -63,8 +63,10 @@ export function MachineList() {
     );
   }
 
+  // every line of a plant at once: compact cells (id and state; the name and cause are in the tooltip and inspector)
+  const compact = plantLines(plant).length > 0 && (line.lines ?? []).length > 1;
   return (
-    <section className="line-strip machine-list" aria-label="Machines">
+    <section className={compact ? "line-strip machine-list compact" : "line-strip machine-list"} aria-label="Machines" data-testid="machine-strip">
       <h2 className="micro strip-title">{plantLines(plant).length > 0 && (line.lines ?? []).length > 1 ? "All lines" : lineDisplayName(line, line.lineId)}</h2>
       <ul
         role="listbox"
@@ -103,6 +105,7 @@ export function MachineList() {
               onClick={() => {
                 model.select(id);
               }}
+              title={compact ? `${id} · ${cfg?.name ?? ""} · ${label}` : undefined}
               data-testid={`machine-item-${id}`}
             >
               <div className="strip-cell">

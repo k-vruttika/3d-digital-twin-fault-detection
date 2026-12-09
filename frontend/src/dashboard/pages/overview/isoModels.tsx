@@ -6,7 +6,7 @@
  * front-left and front-right faces and are drawn back to front. Motion (belt tread, boxes on the
  * belt, the inspection scan) runs only while the machine is RUNNING; CSS stops it for reduced motion.
  */
-import type { CSSProperties, ReactNode } from "react";
+import { memo, type CSSProperties, type ReactNode } from "react";
 
 import type { MachineKind } from "../../../api/types.ts";
 import type { StatusTone } from "../../ui/Tag.tsx";
@@ -187,7 +187,11 @@ function Generic({ m, tone }: { m: Placed; tone: StatusTone }) {
   );
 }
 
-export function MachineModel({ m, kind, tone, running }: { m: Placed; kind: MachineKind | undefined; tone: StatusTone; running: boolean }) {
+/**
+ * One machine model. Memoised: the preview re-renders on every reading, but a model only redraws
+ * when its own tone or running flag changes (the footprint `m` is stable per line, see TwinPreview).
+ */
+export const MachineModel = memo(function MachineModel({ m, kind, tone, running }: { m: Placed; kind: MachineKind | undefined; tone: StatusTone; running: boolean }) {
   let body: ReactNode;
   if (kind === "CONVEYOR") body = <Conveyor m={m} tone={tone} />;
   else if (kind === "CNC") body = <Cnc m={m} tone={tone} />;
@@ -199,4 +203,4 @@ export function MachineModel({ m, kind, tone, running }: { m: Placed; kind: Mach
       {body}
     </g>
   );
-}
+});

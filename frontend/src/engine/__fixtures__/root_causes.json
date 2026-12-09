@@ -8559,6 +8559,478 @@
           "CNV-01": null
         }
       }
+    },
+    {
+      "expected": {
+        "impacted": {
+          "L2-CNV-01": [
+            "L2-CNC-01",
+            "L2-INSP-01",
+            "L2-CNV-02"
+          ]
+        },
+        "rootCauses": {
+          "CNC-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "CNV-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "CNV-02": {
+            "cause": null,
+            "unknown": false
+          },
+          "INSP-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L2-CNC-01": {
+            "cause": "L2-CNV-01",
+            "unknown": false
+          },
+          "L2-CNV-01": {
+            "cause": "L2-CNV-01",
+            "unknown": false
+          },
+          "L2-CNV-02": {
+            "cause": "L2-CNV-01",
+            "unknown": false
+          },
+          "L2-INSP-01": {
+            "cause": "L2-CNV-01",
+            "unknown": false
+          },
+          "L3-CNC-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L3-CNV-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L3-CNV-02": {
+            "cause": null,
+            "unknown": false
+          },
+          "L3-INSP-01": {
+            "cause": null,
+            "unknown": false
+          }
+        },
+        "status": "DEGRADED"
+      },
+      "states": {
+        "CNC-01": "RUNNING",
+        "CNV-01": "RUNNING",
+        "CNV-02": "RUNNING",
+        "INSP-01": "RUNNING",
+        "L2-CNC-01": "STARVED",
+        "L2-CNV-01": "MAINTENANCE",
+        "L2-CNV-02": "STARVED",
+        "L2-INSP-01": "STARVED",
+        "L3-CNC-01": "RUNNING",
+        "L3-CNV-01": "RUNNING",
+        "L3-CNV-02": "RUNNING",
+        "L3-INSP-01": "RUNNING"
+      },
+      "topology": {
+        "downstream": {
+          "CNC-01": "INSP-01",
+          "CNV-01": "CNC-01",
+          "CNV-02": null,
+          "INSP-01": "CNV-02",
+          "L2-CNC-01": "L2-INSP-01",
+          "L2-CNV-01": "L2-CNC-01",
+          "L2-CNV-02": null,
+          "L2-INSP-01": "L2-CNV-02",
+          "L3-CNC-01": "L3-INSP-01",
+          "L3-CNV-01": "L3-CNC-01",
+          "L3-CNV-02": null,
+          "L3-INSP-01": "L3-CNV-02"
+        },
+        "order": [
+          "CNV-01",
+          "CNC-01",
+          "INSP-01",
+          "CNV-02",
+          "L2-CNV-01",
+          "L2-CNC-01",
+          "L2-INSP-01",
+          "L2-CNV-02",
+          "L3-CNV-01",
+          "L3-CNC-01",
+          "L3-INSP-01",
+          "L3-CNV-02"
+        ],
+        "upstream": {
+          "CNC-01": "CNV-01",
+          "CNV-01": null,
+          "CNV-02": "INSP-01",
+          "INSP-01": "CNC-01",
+          "L2-CNC-01": "L2-CNV-01",
+          "L2-CNV-01": null,
+          "L2-CNV-02": "L2-INSP-01",
+          "L2-INSP-01": "L2-CNC-01",
+          "L3-CNC-01": "L3-CNV-01",
+          "L3-CNV-01": null,
+          "L3-CNV-02": "L3-INSP-01",
+          "L3-INSP-01": "L3-CNC-01"
+        }
+      }
+    },
+    {
+      "expected": {
+        "impacted": {
+          "L2-CNC-01": [
+            "L2-CNV-01",
+            "L2-INSP-01",
+            "L2-CNV-02"
+          ]
+        },
+        "rootCauses": {
+          "CNC-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "CNV-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "CNV-02": {
+            "cause": null,
+            "unknown": false
+          },
+          "INSP-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L2-CNC-01": {
+            "cause": "L2-CNC-01",
+            "unknown": false
+          },
+          "L2-CNV-01": {
+            "cause": "L2-CNC-01",
+            "unknown": false
+          },
+          "L2-CNV-02": {
+            "cause": "L2-CNC-01",
+            "unknown": false
+          },
+          "L2-INSP-01": {
+            "cause": "L2-CNC-01",
+            "unknown": false
+          },
+          "L3-CNC-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L3-CNV-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L3-CNV-02": {
+            "cause": null,
+            "unknown": false
+          },
+          "L3-INSP-01": {
+            "cause": null,
+            "unknown": false
+          }
+        },
+        "status": "DEGRADED"
+      },
+      "states": {
+        "CNC-01": "RUNNING",
+        "CNV-01": "RUNNING",
+        "CNV-02": "RUNNING",
+        "INSP-01": "RUNNING",
+        "L2-CNC-01": "IDLE",
+        "L2-CNV-01": "BLOCKED",
+        "L2-CNV-02": "STARVED",
+        "L2-INSP-01": "STARVED",
+        "L3-CNC-01": "RUNNING",
+        "L3-CNV-01": "RUNNING",
+        "L3-CNV-02": "RUNNING",
+        "L3-INSP-01": "RUNNING"
+      },
+      "topology": {
+        "downstream": {
+          "CNC-01": "INSP-01",
+          "CNV-01": "CNC-01",
+          "CNV-02": null,
+          "INSP-01": "CNV-02",
+          "L2-CNC-01": "L2-INSP-01",
+          "L2-CNV-01": "L2-CNC-01",
+          "L2-CNV-02": null,
+          "L2-INSP-01": "L2-CNV-02",
+          "L3-CNC-01": "L3-INSP-01",
+          "L3-CNV-01": "L3-CNC-01",
+          "L3-CNV-02": null,
+          "L3-INSP-01": "L3-CNV-02"
+        },
+        "order": [
+          "CNV-01",
+          "CNC-01",
+          "INSP-01",
+          "CNV-02",
+          "L2-CNV-01",
+          "L2-CNC-01",
+          "L2-INSP-01",
+          "L2-CNV-02",
+          "L3-CNV-01",
+          "L3-CNC-01",
+          "L3-INSP-01",
+          "L3-CNV-02"
+        ],
+        "upstream": {
+          "CNC-01": "CNV-01",
+          "CNV-01": null,
+          "CNV-02": "INSP-01",
+          "INSP-01": "CNC-01",
+          "L2-CNC-01": "L2-CNV-01",
+          "L2-CNV-01": null,
+          "L2-CNV-02": "L2-INSP-01",
+          "L2-INSP-01": "L2-CNC-01",
+          "L3-CNC-01": "L3-CNV-01",
+          "L3-CNV-01": null,
+          "L3-CNV-02": "L3-INSP-01",
+          "L3-INSP-01": "L3-CNC-01"
+        }
+      }
+    },
+    {
+      "expected": {
+        "impacted": {
+          "CNV-02": [
+            "INSP-01"
+          ]
+        },
+        "rootCauses": {
+          "CNC-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "CNV-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "CNV-02": {
+            "cause": "CNV-02",
+            "unknown": false
+          },
+          "INSP-01": {
+            "cause": "CNV-02",
+            "unknown": false
+          },
+          "L2-CNC-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L2-CNV-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L2-CNV-02": {
+            "cause": null,
+            "unknown": false
+          },
+          "L2-INSP-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L3-CNC-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L3-CNV-01": {
+            "cause": "SOURCE",
+            "unknown": false
+          },
+          "L3-CNV-02": {
+            "cause": null,
+            "unknown": false
+          },
+          "L3-INSP-01": {
+            "cause": null,
+            "unknown": false
+          }
+        },
+        "status": "DEGRADED"
+      },
+      "states": {
+        "CNC-01": "RUNNING",
+        "CNV-01": "RUNNING",
+        "CNV-02": "FAULT",
+        "INSP-01": "BLOCKED",
+        "L2-CNC-01": "RUNNING",
+        "L2-CNV-01": "RUNNING",
+        "L2-CNV-02": "RUNNING",
+        "L2-INSP-01": "RUNNING",
+        "L3-CNC-01": "RUNNING",
+        "L3-CNV-01": "STARVED",
+        "L3-CNV-02": "RUNNING",
+        "L3-INSP-01": "RUNNING"
+      },
+      "topology": {
+        "downstream": {
+          "CNC-01": "INSP-01",
+          "CNV-01": "CNC-01",
+          "CNV-02": null,
+          "INSP-01": "CNV-02",
+          "L2-CNC-01": "L2-INSP-01",
+          "L2-CNV-01": "L2-CNC-01",
+          "L2-CNV-02": null,
+          "L2-INSP-01": "L2-CNV-02",
+          "L3-CNC-01": "L3-INSP-01",
+          "L3-CNV-01": "L3-CNC-01",
+          "L3-CNV-02": null,
+          "L3-INSP-01": "L3-CNV-02"
+        },
+        "order": [
+          "CNV-01",
+          "CNC-01",
+          "INSP-01",
+          "CNV-02",
+          "L2-CNV-01",
+          "L2-CNC-01",
+          "L2-INSP-01",
+          "L2-CNV-02",
+          "L3-CNV-01",
+          "L3-CNC-01",
+          "L3-INSP-01",
+          "L3-CNV-02"
+        ],
+        "upstream": {
+          "CNC-01": "CNV-01",
+          "CNV-01": null,
+          "CNV-02": "INSP-01",
+          "INSP-01": "CNC-01",
+          "L2-CNC-01": "L2-CNV-01",
+          "L2-CNV-01": null,
+          "L2-CNV-02": "L2-INSP-01",
+          "L2-INSP-01": "L2-CNC-01",
+          "L3-CNC-01": "L3-CNV-01",
+          "L3-CNV-01": null,
+          "L3-CNV-02": "L3-INSP-01",
+          "L3-INSP-01": "L3-CNC-01"
+        }
+      }
+    },
+    {
+      "expected": {
+        "impacted": {},
+        "rootCauses": {
+          "CNC-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "CNV-01": {
+            "cause": "SOURCE",
+            "unknown": false
+          },
+          "CNV-02": {
+            "cause": null,
+            "unknown": false
+          },
+          "INSP-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L2-CNC-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L2-CNV-01": {
+            "cause": "SOURCE",
+            "unknown": false
+          },
+          "L2-CNV-02": {
+            "cause": null,
+            "unknown": false
+          },
+          "L2-INSP-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L3-CNC-01": {
+            "cause": null,
+            "unknown": false
+          },
+          "L3-CNV-01": {
+            "cause": "SOURCE",
+            "unknown": false
+          },
+          "L3-CNV-02": {
+            "cause": null,
+            "unknown": false
+          },
+          "L3-INSP-01": {
+            "cause": null,
+            "unknown": false
+          }
+        },
+        "status": "DEGRADED"
+      },
+      "states": {
+        "CNC-01": "RUNNING",
+        "CNV-01": "STARVED",
+        "CNV-02": "RUNNING",
+        "INSP-01": "RUNNING",
+        "L2-CNC-01": "RUNNING",
+        "L2-CNV-01": "STARVED",
+        "L2-CNV-02": "RUNNING",
+        "L2-INSP-01": "RUNNING",
+        "L3-CNC-01": "RUNNING",
+        "L3-CNV-01": "STARVED",
+        "L3-CNV-02": "RUNNING",
+        "L3-INSP-01": "RUNNING"
+      },
+      "topology": {
+        "downstream": {
+          "CNC-01": "INSP-01",
+          "CNV-01": "CNC-01",
+          "CNV-02": null,
+          "INSP-01": "CNV-02",
+          "L2-CNC-01": "L2-INSP-01",
+          "L2-CNV-01": "L2-CNC-01",
+          "L2-CNV-02": null,
+          "L2-INSP-01": "L2-CNV-02",
+          "L3-CNC-01": "L3-INSP-01",
+          "L3-CNV-01": "L3-CNC-01",
+          "L3-CNV-02": null,
+          "L3-INSP-01": "L3-CNV-02"
+        },
+        "order": [
+          "CNV-01",
+          "CNC-01",
+          "INSP-01",
+          "CNV-02",
+          "L2-CNV-01",
+          "L2-CNC-01",
+          "L2-INSP-01",
+          "L2-CNV-02",
+          "L3-CNV-01",
+          "L3-CNC-01",
+          "L3-INSP-01",
+          "L3-CNV-02"
+        ],
+        "upstream": {
+          "CNC-01": "CNV-01",
+          "CNV-01": null,
+          "CNV-02": "INSP-01",
+          "INSP-01": "CNC-01",
+          "L2-CNC-01": "L2-CNV-01",
+          "L2-CNV-01": null,
+          "L2-CNV-02": "L2-INSP-01",
+          "L2-INSP-01": "L2-CNC-01",
+          "L3-CNC-01": "L3-CNV-01",
+          "L3-CNV-01": null,
+          "L3-CNV-02": "L3-INSP-01",
+          "L3-INSP-01": "L3-CNC-01"
+        }
+      }
     }
   ]
 }

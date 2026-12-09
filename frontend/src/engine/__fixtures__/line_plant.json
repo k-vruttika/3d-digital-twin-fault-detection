@@ -1,0 +1,479 @@
+{
+  "buffers": [
+    {
+      "capacity": 10,
+      "from": "CNV-01",
+      "id": "B1",
+      "to": "CNC-01"
+    },
+    {
+      "capacity": 8,
+      "from": "CNC-01",
+      "id": "B2",
+      "to": "INSP-01"
+    },
+    {
+      "capacity": 10,
+      "from": "INSP-01",
+      "id": "B3",
+      "to": "CNV-02"
+    },
+    {
+      "capacity": 8,
+      "from": "L2-CNV-01",
+      "id": "L2-B1",
+      "to": "L2-CNC-01"
+    },
+    {
+      "capacity": 6,
+      "from": "L2-CNC-01",
+      "id": "L2-B2",
+      "to": "L2-INSP-01"
+    },
+    {
+      "capacity": 12,
+      "from": "L2-INSP-01",
+      "id": "L2-B3",
+      "to": "L2-CNV-02"
+    },
+    {
+      "capacity": 12,
+      "from": "L3-CNV-01",
+      "id": "L3-B1",
+      "to": "L3-CNC-01"
+    },
+    {
+      "capacity": 10,
+      "from": "L3-CNC-01",
+      "id": "L3-B2",
+      "to": "L3-INSP-01"
+    },
+    {
+      "capacity": 8,
+      "from": "L3-INSP-01",
+      "id": "L3-B3",
+      "to": "L3-CNV-02"
+    }
+  ],
+  "lineId": "plant",
+  "lines": [
+    {
+      "lineId": "line1",
+      "machineIds": [
+        "CNV-01",
+        "CNC-01",
+        "INSP-01",
+        "CNV-02"
+      ],
+      "name": "Line 1",
+      "note": null
+    },
+    {
+      "lineId": "line2",
+      "machineIds": [
+        "L2-CNV-01",
+        "L2-CNC-01",
+        "L2-INSP-01",
+        "L2-CNV-02"
+      ],
+      "name": "Line 2",
+      "note": null
+    },
+    {
+      "lineId": "line3",
+      "machineIds": [
+        "L3-CNV-01",
+        "L3-CNC-01",
+        "L3-INSP-01",
+        "L3-CNV-02"
+      ],
+      "name": "Line 3",
+      "note": null
+    }
+  ],
+  "machines": [
+    {
+      "id": "CNV-01",
+      "kind": "CONVEYOR",
+      "layout": null,
+      "lineId": "line1",
+      "name": "Infeed conveyor",
+      "parts": [
+        "belt",
+        "motor",
+        "bearing"
+      ],
+      "sensorParts": {
+        "current": "motor",
+        "load": "belt",
+        "speed": "belt",
+        "temp": "motor",
+        "vib": "bearing"
+      },
+      "sensors": [
+        "speed",
+        "temp",
+        "vib",
+        "load",
+        "current"
+      ]
+    },
+    {
+      "id": "CNC-01",
+      "kind": "CNC",
+      "layout": null,
+      "lineId": "line1",
+      "name": "CNC machining station",
+      "parts": [
+        "spindle",
+        "spindle_motor",
+        "spindle_bearing"
+      ],
+      "sensorParts": {
+        "current": "spindle_motor",
+        "load": "spindle",
+        "speed": "spindle",
+        "temp": "spindle_motor",
+        "vib": "spindle_bearing"
+      },
+      "sensors": [
+        "speed",
+        "temp",
+        "vib",
+        "load",
+        "current"
+      ]
+    },
+    {
+      "id": "INSP-01",
+      "kind": "INSPECTION",
+      "layout": null,
+      "lineId": "line1",
+      "name": "Inspection station",
+      "parts": [
+        "indexer",
+        "motor",
+        "bearing"
+      ],
+      "sensorParts": {
+        "current": "motor",
+        "load": "indexer",
+        "speed": "indexer",
+        "temp": "motor",
+        "vib": "bearing"
+      },
+      "sensors": [
+        "speed",
+        "temp",
+        "vib",
+        "load",
+        "current"
+      ]
+    },
+    {
+      "id": "CNV-02",
+      "kind": "CONVEYOR",
+      "layout": null,
+      "lineId": "line1",
+      "name": "Outfeed conveyor",
+      "parts": [
+        "belt",
+        "motor",
+        "bearing"
+      ],
+      "sensorParts": {
+        "current": "motor",
+        "load": "belt",
+        "speed": "belt",
+        "temp": "motor",
+        "vib": "bearing"
+      },
+      "sensors": [
+        "speed",
+        "temp",
+        "vib",
+        "load",
+        "current"
+      ]
+    },
+    {
+      "id": "L2-CNV-01",
+      "kind": "CONVEYOR",
+      "layout": null,
+      "lineId": "line2",
+      "name": "Line 2 infeed conveyor",
+      "parts": [
+        "belt",
+        "motor",
+        "bearing"
+      ],
+      "sensorParts": {
+        "current": "motor",
+        "load": "belt",
+        "speed": "belt",
+        "temp": "motor",
+        "vib": "bearing"
+      },
+      "sensors": [
+        "speed",
+        "temp",
+        "vib",
+        "load",
+        "current"
+      ]
+    },
+    {
+      "id": "L2-CNC-01",
+      "kind": "CNC",
+      "layout": null,
+      "lineId": "line2",
+      "name": "Line 2 CNC machining station",
+      "parts": [
+        "spindle",
+        "spindle_motor",
+        "spindle_bearing"
+      ],
+      "sensorParts": {
+        "current": "spindle_motor",
+        "load": "spindle",
+        "speed": "spindle",
+        "temp": "spindle_motor",
+        "vib": "spindle_bearing"
+      },
+      "sensors": [
+        "speed",
+        "temp",
+        "vib",
+        "load",
+        "current"
+      ]
+    },
+    {
+      "id": "L2-INSP-01",
+      "kind": "INSPECTION",
+      "layout": null,
+      "lineId": "line2",
+      "name": "Line 2 inspection station",
+      "parts": [
+        "indexer",
+        "motor",
+        "bearing"
+      ],
+      "sensorParts": {
+        "current": "motor",
+        "load": "indexer",
+        "speed": "indexer",
+        "temp": "motor",
+        "vib": "bearing"
+      },
+      "sensors": [
+        "speed",
+        "temp",
+        "vib",
+        "load",
+        "current"
+      ]
+    },
+    {
+      "id": "L2-CNV-02",
+      "kind": "CONVEYOR",
+      "layout": null,
+      "lineId": "line2",
+      "name": "Line 2 outfeed conveyor",
+      "parts": [
+        "belt",
+        "motor",
+        "bearing"
+      ],
+      "sensorParts": {
+        "current": "motor",
+        "load": "belt",
+        "speed": "belt",
+        "temp": "motor",
+        "vib": "bearing"
+      },
+      "sensors": [
+        "speed",
+        "temp",
+        "vib",
+        "load",
+        "current"
+      ]
+    },
+    {
+      "id": "L3-CNV-01",
+      "kind": "CONVEYOR",
+      "layout": null,
+      "lineId": "line3",
+      "name": "Line 3 infeed conveyor",
+      "parts": [
+        "belt",
+        "motor",
+        "bearing"
+      ],
+      "sensorParts": {
+        "current": "motor",
+        "load": "belt",
+        "speed": "belt",
+        "temp": "motor",
+        "vib": "bearing"
+      },
+      "sensors": [
+        "speed",
+        "temp",
+        "vib",
+        "load",
+        "current"
+      ]
+    },
+    {
+      "id": "L3-CNC-01",
+      "kind": "CNC",
+      "layout": null,
+      "lineId": "line3",
+      "name": "Line 3 CNC machining station",
+      "parts": [
+        "spindle",
+        "spindle_motor",
+        "spindle_bearing"
+      ],
+      "sensorParts": {
+        "current": "spindle_motor",
+        "load": "spindle",
+        "speed": "spindle",
+        "temp": "spindle_motor",
+        "vib": "spindle_bearing"
+      },
+      "sensors": [
+        "speed",
+        "temp",
+        "vib",
+        "load",
+        "current"
+      ]
+    },
+    {
+      "id": "L3-INSP-01",
+      "kind": "INSPECTION",
+      "layout": null,
+      "lineId": "line3",
+      "name": "Line 3 inspection station",
+      "parts": [
+        "indexer",
+        "motor",
+        "bearing"
+      ],
+      "sensorParts": {
+        "current": "motor",
+        "load": "indexer",
+        "speed": "indexer",
+        "temp": "motor",
+        "vib": "bearing"
+      },
+      "sensors": [
+        "speed",
+        "temp",
+        "vib",
+        "load",
+        "current"
+      ]
+    },
+    {
+      "id": "L3-CNV-02",
+      "kind": "CONVEYOR",
+      "layout": null,
+      "lineId": "line3",
+      "name": "Line 3 outfeed conveyor",
+      "parts": [
+        "belt",
+        "motor",
+        "bearing"
+      ],
+      "sensorParts": {
+        "current": "motor",
+        "load": "belt",
+        "speed": "belt",
+        "temp": "motor",
+        "vib": "bearing"
+      },
+      "sensors": [
+        "speed",
+        "temp",
+        "vib",
+        "load",
+        "current"
+      ]
+    }
+  ],
+  "sensors": {
+    "current": {
+      "max": 100.0,
+      "min": 0.0,
+      "unit": "A"
+    },
+    "load": {
+      "max": 130.0,
+      "min": 0.0,
+      "unit": "%"
+    },
+    "speed": {
+      "max": 15000.0,
+      "min": 0.0,
+      "unit": "RPM"
+    },
+    "temp": {
+      "max": 150.0,
+      "min": -20.0,
+      "unit": "degC"
+    },
+    "vib": {
+      "max": 50.0,
+      "min": 0.0,
+      "unit": "mm/s"
+    }
+  },
+  "topology": {
+    "downstream": {
+      "CNC-01": "INSP-01",
+      "CNV-01": "CNC-01",
+      "CNV-02": null,
+      "INSP-01": "CNV-02",
+      "L2-CNC-01": "L2-INSP-01",
+      "L2-CNV-01": "L2-CNC-01",
+      "L2-CNV-02": null,
+      "L2-INSP-01": "L2-CNV-02",
+      "L3-CNC-01": "L3-INSP-01",
+      "L3-CNV-01": "L3-CNC-01",
+      "L3-CNV-02": null,
+      "L3-INSP-01": "L3-CNV-02"
+    },
+    "order": [
+      "CNV-01",
+      "CNC-01",
+      "INSP-01",
+      "CNV-02",
+      "L2-CNV-01",
+      "L2-CNC-01",
+      "L2-INSP-01",
+      "L2-CNV-02",
+      "L3-CNV-01",
+      "L3-CNC-01",
+      "L3-INSP-01",
+      "L3-CNV-02"
+    ],
+    "upstream": {
+      "CNC-01": "CNV-01",
+      "CNV-01": null,
+      "CNV-02": "INSP-01",
+      "INSP-01": "CNC-01",
+      "L2-CNC-01": "L2-CNV-01",
+      "L2-CNV-01": null,
+      "L2-CNV-02": "L2-INSP-01",
+      "L2-INSP-01": "L2-CNC-01",
+      "L3-CNC-01": "L3-CNV-01",
+      "L3-CNV-01": null,
+      "L3-CNV-02": "L3-INSP-01",
+      "L3-INSP-01": "L3-CNC-01"
+    }
+  }
+}

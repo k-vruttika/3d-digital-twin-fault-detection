@@ -2,7 +2,7 @@
 import { GridHelper, Group, InstancedMesh, Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 
-import { createTestEngine, LINE } from "../test/fakes.ts";
+import { createTestEngine, LINE, LINE_PLANT } from "../test/fakes.ts";
 import { DEFAULT_CONFIG, type FactoryConfig, type VisualConfig } from "./config.ts";
 import { buildFactoryHall, greyOut, makeConcreteTexture, mixSrgb, seededRandom, wallColor } from "./factory.ts";
 import { GeometryCache } from "./geometry/shared.ts";
@@ -363,5 +363,23 @@ describe("engine with config.scene.factory", () => {
     engine.dispose();
     const after = engine.resourceCounts();
     expect([after.geometries, after.materials, after.textures, after.other]).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe("the hall for a plant of three lines (ADR 0033)", () => {
+  it("no grey decorative lines, an outlined area per line, the roof cut away from above", () => {
+    const t = createTestEngine({ autoStart: false, config: withFactory() });
+    t.engine.loadLayout(LINE_PLANT);
+    t.engine.tick((t.clock.now = 0));
+    expect(t.engine.scene.getObjectByName("factory-extra-lines")).toBeUndefined();
+    const ceiling = t.engine.scene.getObjectByName("factory-ceiling");
+    expect(ceiling).toBeDefined();
+    t.engine.camera.position.set(0, 2, 30);
+    t.engine.tick((t.clock.now += 16));
+    expect(ceiling?.visible).toBe(true);
+    t.engine.camera.position.set(0, 40, 30);
+    t.engine.tick((t.clock.now += 16));
+    expect(ceiling?.visible).toBe(false);
+    t.engine.dispose();
   });
 });

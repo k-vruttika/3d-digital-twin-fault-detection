@@ -29,6 +29,8 @@ DOC_PATH = Path("docs/api.md")
 OPENAPI_PATH = Path("frontend/src/api/openapi.json")
 FIXTURE_DIR = Path("frontend/src/engine/__fixtures__")
 LINE_FIXTURES = {"line.json": "line.yaml", "line_single.json": "line_single.yaml"}
+# GET /line of the three-line plant (ADR 0033): lines, lineId per machine, three separate chains
+PLANT_FIXTURE = ("line_plant.json", "plant.yaml")
 ROOT_CAUSE_FIXTURE = "root_causes.json"
 ROOT_CAUSE_SEED = 6
 ROOT_CAUSE_RANDOM_CASES = 150
@@ -56,19 +58,27 @@ def line_fixture(config_file: str) -> str:
     return _json(line_response(line).model_dump(mode="json", by_alias=True))
 
 
+def plant_fixture(config_file: str) -> str:
+    """``GET /line`` for the shipped plant (ADR 0033), as the frontend test fixture."""
+    from twin_backend.api.routes.line import line_response
+    from twin_common.config import load_plant_config
+
+    plant = load_plant_config(_root() / "config" / config_file)
+    return _json(line_response(plant.merged, plant).model_dump(mode="json", by_alias=True))
+
+
 def root_cause_fixture() -> str:
     """Backend root causes for many state combinations (the frontend port is checked against it).
 
     Cases: every machine of ``line.yaml`` and ``line_single.yaml`` in every state (others
-    RUNNING), hand-picked chains of STARVED / BLOCKED machines, and seeded random combinations
-    including machines without a state. Deterministic.
+    RUNNING), hand-picked chains of STARVED / BLOCKED machines, seeded random combinations
+    including machines without a state, and the three-line plant (ADR 0033) with a stopped,
+    faulted or waiting line next to running ones. Deterministic.
     """
     import random
 
-    from twin_backend.engine.propagation import line_view
     from twin_backend.engine.topology import Topology
-    from twin_backend.engine.twin import LineViewModel
-    from twin_common.config import load_line_config
+    from twin_common.config import load_line_config, load_plant_config
     from twin_common.enums import MachineState
 
     states_all: list[MachineState | None] = [*MachineState, None]
@@ -97,20 +107,43 @@ def root_cause_fixture() -> str:
                 combos.append(dict(zip(ids, row, strict=False)))
         for _ in range(ROOT_CAUSE_RANDOM_CASES // len(LINE_FIXTURES)):
             combos.append({x: rng.choice(states_all) for x in ids})
-        for combo in combos:
-            view = LineViewModel.of(line_view(combo, topo))
-            cases.append(
-                {
-                    "topology": {
-                        "order": ids,
-                        "upstream": dict(topo.upstream),
-                        "downstream": dict(topo.downstream),
-                    },
-                    "states": {m: (v.value if v is not None else None) for m, v in combo.items()},
-                    "expected": view.model_dump(mode="json", by_alias=True),
-                }
-            )
+        cases.extend(_cases(topo, combos))
+    # the plant: a stop, a fault and waiting machines on one line never reach another line
+    topo = Topology.from_line(load_plant_config(_root() / "config" / PLANT_FIXTURE[1]).merged)
+    ids = list(topo.machine_ids)
+    running: dict[str, MachineState | None] = dict.fromkeys(ids, MachineState.RUNNING)
+    m_, i_ = MachineState.MAINTENANCE, MachineState.IDLE
+    s_, b_ = MachineState.STARVED, MachineState.BLOCKED
+    plant_combos: list[dict[str, MachineState | None]] = [
+        running | {"L2-CNV-01": m_, "L2-CNC-01": s_, "L2-INSP-01": s_, "L2-CNV-02": s_},
+        running | {"L2-CNV-01": b_, "L2-CNC-01": i_, "L2-INSP-01": s_, "L2-CNV-02": s_},
+        running | {"CNV-02": MachineState.FAULT, "INSP-01": b_, "L3-CNV-01": s_},
+        running | {"CNV-01": s_, "L2-CNV-01": s_, "L3-CNV-01": s_},
+    ]
+    cases.extend(_cases(topo, plant_combos))
     return _json({"cases": cases})
+
+
+def _cases(topo: Any, combos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    from twin_backend.engine.propagation import line_view
+    from twin_backend.engine.twin import LineViewModel
+
+    ids = list(topo.machine_ids)
+    cases: list[dict[str, Any]] = []
+    for combo in combos:
+        view = LineViewModel.of(line_view(combo, topo))
+        cases.append(
+            {
+                "topology": {
+                    "order": ids,
+                    "upstream": dict(topo.upstream),
+                    "downstream": dict(topo.downstream),
+                },
+                "states": {m: (v.value if v is not None else None) for m, v in combo.items()},
+                "expected": view.model_dump(mode="json", by_alias=True),
+            }
+        )
+    return cases
 
 
 def generated_files(app: FastAPI) -> dict[Path, str]:
@@ -118,6 +151,7 @@ def generated_files(app: FastAPI) -> dict[Path, str]:
     out = {OPENAPI_PATH: openapi_json(app)}
     for name, config_file in LINE_FIXTURES.items():
         out[FIXTURE_DIR / name] = line_fixture(config_file)
+    out[FIXTURE_DIR / PLANT_FIXTURE[0]] = plant_fixture(PLANT_FIXTURE[1])
     out[FIXTURE_DIR / ROOT_CAUSE_FIXTURE] = root_cause_fixture()
     return out
 

@@ -50,8 +50,9 @@ export interface VisualConfig {
    * A plant of several lines (ADR 0033): a standing name sign at the start of each row (width and
    * height of its board's bottom edge, m; font size), and the camera elevation (degrees) when one
    * line is picked: steep enough that the lines in front and the lamps stay out of the view.
+   * `otherOpacity`: the other lines' machines while one line is picked (their labels are hidden).
    */
-  lineTags: { width: number; boardY: number; fontPx: number; focusElevationDeg: number };
+  lineTags: { width: number; boardY: number; fontPx: number; focusElevationDeg: number; otherOpacity: number; background: number; text: number };
   conveyor: {
     beltWidth: number;
     height: number;
@@ -231,7 +232,8 @@ export const DEFAULT_CONFIG: VisualConfig = {
   indexerTurnsPerS: 0.4,
   cameraSweepHz: 0.25,
   cameraFlyS: 0.9,
-  lineTags: { width: 2.4, boardY: 1.1, fontPx: 72, focusElevationDeg: 46 },
+  // the sign boards use the dashboard's blush accent and its ink (tokens.css --accent, --accent-ink)
+  lineTags: { width: 2.4, boardY: 1.1, fontPx: 72, focusElevationDeg: 46, otherOpacity: 0.25, background: 0xffb3c7, text: 0x1e1e1c },
   conveyor: { beltWidth: 0.8, height: 0.85, rollerPitch: 0.25, itemSpacing: 0.9, itemSize: 0.28 },
   buffer: { maxStack: 12, boxSize: 0.24, perLayer: 6 },
   transfer: { width: 0.7, height: 0.04, railWidth: 0.05, chevronSpacing: 0.9 },
