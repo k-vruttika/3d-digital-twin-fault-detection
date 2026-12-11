@@ -2,7 +2,7 @@
 name = "linetwin"
 version = "0.1.0"
 description = "LineTwin: multi-source 3D digital twin with reliable early fault warning"
-readme = "SPEC.md"
+readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "twin-common",

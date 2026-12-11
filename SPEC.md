@@ -55,7 +55,7 @@ SERVICES:     Docker Compose (uv run poe up): TimescaleDB (PostgreSQL 16) + Mosq
 
 ```
 linetwin/
-├─ SPEC.md
+├─ SPEC.md                  # this file
 ├─ pyproject.toml            # uv workspace + poe tasks: dev, minimal, test, lint, fmt, sim, up/down, train, experiments, loadtest
 ├─ docker-compose.yml        # services: TimescaleDB (PostgreSQL 16) + Mosquitto 2, 127.0.0.1 only
 ├─ .env.example              # service credentials/ports (copy to .env, gitignored); read by Compose and TwinSettings
@@ -153,10 +153,8 @@ ML target mapping: RUNNING/IDLE/STARVED/BLOCKED/MAINTENANCE → NORMAL (machine 
 
 ## 8. Working rules
 
-1. At session start: read this file and `docs/PROGRESS.md`. Work only on the phase you are given.
-2. Before coding, present a short plan (files to create/change, key design choices, open questions). Wait for approval if anything is ambiguous or deviates from this file.
-3. Implement in small steps. Run `uv run poe lint` and `uv run poe test` before declaring done.
-4. At phase end: update `docs/PROGRESS.md` (what was built, how to run it, known limitations, deviations), add ADRs for significant decisions, and print a summary plus a suggested commit message. Then stop.
-5. **Never fabricate experiment numbers, citations, or dataset contents.** Results only come from running code. If something can't be run here (e.g. a dataset is missing), say so and leave a clearly marked TODO.
-6. Do not download datasets automatically; loaders expect files in `data/external/<name>/` and fail with a helpful message.
-7. Never break minimal mode (section 1).
+1. Work phase by phase. At phase end, update `docs/PROGRESS.md` (what was built, how to run it, known limitations, deviations) and add ADRs for significant decisions.
+2. Implement in small steps. Run `uv run poe lint` and `uv run poe test` before declaring a change done.
+3. **Never fabricate experiment numbers, citations, or dataset contents.** Results only come from running code. If something can't be run (e.g. a dataset is missing), say so and leave a clearly marked TODO.
+4. Do not download datasets automatically; loaders expect files in `data/external/<name>/` and fail with a helpful message.
+5. Never break minimal mode (section 1).

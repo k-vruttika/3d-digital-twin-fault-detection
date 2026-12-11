@@ -104,7 +104,18 @@ uv run poe frontend                          # terminal 2: dashboard
 
 **5. Open http://127.0.0.1:5173/** and paste the operator key into the API key field in the header. Each machine gets a prediction after 30 s of running data (Prediction tab). Then follow [docs/demo_script.md](docs/demo_script.md): inject `bearing_wear` on CNC-01 in the **Scenario (sim)** tab, watch unusual behaviour, then the predicted warning, then the simulator's own WARNING, and try a what-if.
 
-The simulator runs in real time, so a fault takes several minutes to develop. Stop with Ctrl+C, then `uv run poe down` (the data volumes are kept).
+The simulator runs in real time, so a fault takes several minutes to develop. To speed it up, use `uv run poe demo --speed 5`. Every demo start clears the demo database so you start fresh (add `--keep-data` to keep it). Stop with Ctrl+C, then `uv run poe down`.
+
+### (c) Three production lines
+
+You can also run three lines instead of one:
+
+```powershell
+uv run poe minimal-plant      # no Docker, then `uv run poe frontend`
+uv run poe demo-plant         # full demo with all three lines
+```
+
+Pick a line at the top of the dashboard. Lines 2 and 3 use the models trained on Line 1, and the dashboard says so. See [ADR 0033](docs/adr/0033-multi-line-plant.md) for details.
 
 ### Rebuilding the model bundles on a fresh checkout
 
@@ -141,6 +152,7 @@ The research results are generated reports in [`experiments/results/`](experimen
 
 ## Documentation
 
+- [SPEC.md](SPEC.md): project spec and rules
 - [docs/setup.md](docs/setup.md): tools, Docker services, native fallback, configuration
 - [docs/architecture.md](docs/architecture.md), [docs/api.md](docs/api.md), [docs/frontend.md](docs/frontend.md), [docs/simulator.md](docs/simulator.md), [docs/experiments.md](docs/experiments.md)
 - [docs/demo_script.md](docs/demo_script.md): the 5–7 minute demo and the full scenarios
