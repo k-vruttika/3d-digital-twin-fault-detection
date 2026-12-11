@@ -1,4 +1,4 @@
-# LineTwin
+# Smart 3D Digital Twin Dashboard for Early Fault Detection
 
 LineTwin is a desktop 3D digital twin of a small factory: three production lines with four machines each (conveyor → CNC → inspection → output conveyor). It shows every machine's state live: running, idle (starved or blocked), warning and fault. The data can come from a JSON/CSV file replay, a mock REST/WebSocket server, MQTT, or OPC UA (Line 1 only). Trained models predict faults early and show which part is likely causing them. Operators can send commands such as STOP back to the machines and try what-if changes first.
 
